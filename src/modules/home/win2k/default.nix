@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2023-2026 Dom 'shymega' Rodriguez <shymega@shymega.org.uk>
+#
+# SPDX-License-Identifier: GPL-3.0-only
 # Layers the hypr-dotw2k Windows 2000 (Luna) theme on top of this flake's
 # own Home-Manager modules. hypr-dotw2k is a generic, portable module that
 # uses `lib.mkForce` on every option it touches, so it wins over whatever
@@ -14,7 +17,7 @@
   lib,
   ...
 }: {
-  imports = lib.optionals config.nixfigs.win2k.enable [
+  imports = [
     inputs.hypr-dotw2k.homeManagerModules.default
   ];
 

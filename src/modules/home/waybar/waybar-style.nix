@@ -1,33 +1,39 @@
+# SPDX-FileCopyrightText: 2023-2026 Dom 'shymega' Rodriguez <shymega@shymega.org.uk>
+#
+# SPDX-License-Identifier: GPL-3.0-only
 ''
-  @define-color rosewater #f4dbd6;
-  @define-color flamingo #f0c6c6;
-  @define-color pink #f5bde6;
-  @define-color mauve #c6a0f6;
-  @define-color red #ed8796;
-  @define-color maroon #ee99a0;
-  @define-color peach #f5a97f;
-  @define-color yellow #eed49f;
-  @define-color green #a6da95;
-  @define-color teal #8bd5ca;
-  @define-color sky #91d7e3;
-  @define-color sapphire #7dc4e4;
-  @define-color blue #8aadf4;
-  @define-color lavender #b7bdf8;
-  @define-color text #cad3f5;
-  @define-color subtext1 #b8c0e0;
-  @define-color subtext0 #a5adcb;
-  @define-color overlay2 #939ab7;
-  @define-color overlay1 #8087a2;
-  @define-color overlay0 #6e738d;
-  @define-color surface2 #5b6078;
-  @define-color surface1 #494d64;
-  @define-color surface0 #363a4f;
-  @define-color base #24273a;
-  @define-color mantle #1e2030;
-  @define-color crust #181926;
+  /* Zenburn (base16), matching stylix's base16Scheme */
+  @define-color rosewater #dfaf8f;
+  @define-color flamingo #dfaf8f;
+  @define-color pink #dc8cc3;
+  @define-color mauve #dc8cc3;
+  @define-color red #dca3a3;
+  @define-color maroon #dca3a3;
+  @define-color peach #dfaf8f;
+  @define-color yellow #e0cf9f;
+  @define-color green #5f7f5f;
+  @define-color teal #93e0e3;
+  @define-color sky #93e0e3;
+  @define-color sapphire #7cb8bb;
+  @define-color blue #7cb8bb;
+  @define-color lavender #dc8cc3;
+  @define-color orange #dfaf8f;
+  @define-color white #ffffff;
+  @define-color text #dcdccc;
+  @define-color subtext1 #dcdccc;
+  @define-color subtext0 #808080;
+  @define-color overlay2 #808080;
+  @define-color overlay1 #808080;
+  @define-color overlay0 #6f6f6f;
+  @define-color surface2 #6f6f6f;
+  @define-color surface1 #606060;
+  @define-color surface0 #606060;
+  @define-color base #404040;
+  @define-color mantle #383838;
+  @define-color crust #2d2d2d;
 
-  @define-color focused @mauve;
-  @define-color urgent @mauve;
+  @define-color focused @green;
+  @define-color urgent @red;
   @define-color critical @red;
   @define-color section-one @mantle;
   @define-color section-two @base;
