@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2023-2026 Dom 'shymega' Rodriguez <shymega@shymega.org.uk>
 #
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 {
   system ? "x86_64-linux",
   hostPlatform ? system,
@@ -22,6 +22,7 @@ inputs.git-hooks.lib.${hostPlatform}.run {
         "flake.nix"
         "*-compose.nix"
         "mautrix-whatsapp.nix"
+        "mautrix-slack.nix"
         ".devenv"
         ".direnv"
       ];
