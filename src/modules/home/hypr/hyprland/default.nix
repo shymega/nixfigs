@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2023-2026 Dom 'shymega' Rodriguez <shymega@shymega.org.uk>
+#
+# SPDX-License-Identifier: GPL-3.0-only
 {
   pkgs,
   config,
@@ -13,6 +16,11 @@
   isMjolnir = hostIs "MJOLNIR-LINUX";
   isFreyr = hostIs "FREYR-LINUX";
   isHeimdall = hostIs "HEIMDALL-LINUX";
+  isWork = hostIs "ct-lt-2506-nixos";
+
+  mkDpms = x:
+    assert lib.assertMsg (x == "on" || x == "off")
+    "mkDpms: `x` must be \"on\" or \"off\", got \"${x}\""; "hl.dsp.dpms({ action = \"${x}\" })";
 in {
   imports = with inputs; [
     hyprland.homeManagerModules.default
@@ -25,7 +33,7 @@ in {
       in
         lib.getExe default;
 
-      hyprshot = lib.getExe pkgs.unstable.hyprshot;
+      hyprshot = lib.getExe pkgs.hyprshot;
       brightnessctl = lib.getExe pkgs.brightnessctl;
       swaync-client = "${pkgs.swaynotificationcenter}/bin/swaync-client";
 
@@ -44,18 +52,23 @@ in {
         moveToSpecial = name: lua ''hl.dsp.window.move({ workspace = "special:${name}" })'';
         focusWorkspace = ws: lua ''hl.dsp.focus({ workspace = "${toString ws}" })'';
         moveToWorkspace = ws: lua ''hl.dsp.window.move({ workspace = "${toString ws}" })'';
+        moveToDirection = dir: lua ''hl.dsp.window.move({ direction = "${dir}" })'';
         drag = lua "hl.dsp.window.drag()";
         resize = lua "hl.dsp.window.resize()";
         sendshortcut = mod: key: lua ''hl.dsp.send_shortcut({ mods = "${mod}", key = "${key}" })'';
         env = k: v: lua ''hl.env("${k}", "${v}")'';
       };
 
-      bind = keys: dispatcher: {
-        _args = [
-          keys
-          dispatcher
-        ];
-      };
+      # Toggle between the `split-monitor-workspaces` plugin (per-monitor
+      # workspaces) and Hyprland's stock, shared-workspace management.
+      useSplitMonitorWorkspaces = true;
+
+      # The `split-monitor-workspaces` Lua library exposes `smw.workspace` /
+      # `smw.move_to_workspace` as closures compatible with `hl.bind`, so call
+      # into it directly instead of shelling out to `hyprctl dispatch`.
+      splitWorkspace = ws: lua ''smw.workspace("${toString ws}")'';
+      splitMoveToWorkspace = ws: lua ''smw.move_to_workspace("${toString ws}")'';
+
       bindOpts = keys: dispatcher: opts: {
         _args = [
           keys
@@ -64,30 +77,41 @@ in {
         ];
       };
 
-      # Drives both `general.layout` and the layout-specific binds below.
+      # Drives the layout-specific binds below.
       layout = "master";
 
       layoutBinds =
         if layout == "master"
         then [
-          (bind "SUPER + J" (dsp.layout "swapwithmaster"))
-          (bind "SUPER + M" (dsp.layout "focusmaster"))
-          (bind "SUPER + I" (dsp.layout "addmaster"))
-          (bind "SUPER + D" (dsp.layout "removemaster"))
-          (bind "SUPER + O" (dsp.layout "orientationnext"))
+          (bindOpts "SUPER + J" (dsp.layout "swapwithmaster") {description = "master: swap the focused window with the master";})
+          (bindOpts "SUPER + M" (dsp.layout "focusmaster") {description = "master: focus the master window";})
+          (bindOpts "SUPER + I" (dsp.layout "addmaster") {description = "master: add the focused window to the master area";})
+          (bindOpts "SUPER + D" (dsp.layout "removemaster") {description = "master: remove the focused window from the master area";})
+          (bindOpts "SUPER + O" (dsp.layout "orientationnext") {description = "master: cycle the master area orientation";})
         ]
         else [
-          (bind "SUPER + J" (dsp.layout "togglesplit"))
-          (bind "SUPER + SHIFT + P" dsp.pseudo)
+          (bindOpts "SUPER + J" (dsp.layout "togglesplit") {description = "dwindle: toggle the split orientation";})
+          (bindOpts "SUPER + SHIFT + P" dsp.pseudo {description = "dwindle: toggle pseudotiling for the focused window";})
         ];
+
+      toWorkspaceKey = n:
+        if n == 10
+        then "0"
+        else toString n;
 
       workspaceBinds = lib.concatMap (
         i: let
-          key = toString (lib.mod i 10);
-        in [
-          (bind "SUPER + ${key}" (dsp.focusWorkspace i))
-          (bind "SUPER + SHIFT + ${key}" (dsp.moveToWorkspace i))
-        ]
+          key = toWorkspaceKey i;
+        in
+          if useSplitMonitorWorkspaces
+          then [
+            (bindOpts "SUPER + ${key}" (splitWorkspace i) {description = "Focus workspace ${toString i} on the active monitor";})
+            (bindOpts "SUPER + SHIFT + ${key}" (splitMoveToWorkspace i) {description = "Move the focused window to workspace ${toString i} on the active monitor";})
+          ]
+          else [
+            (bindOpts "SUPER + ${key}" (dsp.focusWorkspace i) {description = "Focus workspace ${toString i}";})
+            (bindOpts "SUPER + SHIFT + ${key}" (dsp.moveToWorkspace i) {description = "Move the focused window to workspace ${toString i}";})
+          ]
       ) (lib.range 1 10);
     in {
       enable = true;
@@ -96,12 +120,40 @@ in {
       systemd.enable = true;
       xwayland.enable = true;
       configType = "lua";
-      # plugins = let
-      #  inherit (pkgs.stdenv.hostPlatform) system;
-      # in with inputs; [
-      #  split-monitor-workspaces.packages.${system}.split-monitor-workspaces
-      # ];
+      extraConfig = lib.optionalString useSplitMonitorWorkspaces ''
+        smw.setup({
+          workspace_count = 10,
+          keep_focused = true,
+          enable_notifications = false,
+          -- Don't pre-create empty workspaces: keeps the waybar workspaces
+          -- module showing only workspaces that actually have windows (plus
+          -- the currently focused one).
+          enable_persistent_workspaces = false,
+          enable_wrapping = true,
+        })
+
+        -- On `monitor.removed`, split-monitor-workspaces only unmaps the
+        -- departed monitor's own workspace range; it doesn't recompute a
+        -- contiguous mapping across the monitors that remain (that only
+        -- happens on `config.reloaded`, via monitors.remap_all_monitors()).
+        -- Left alone, the surviving monitor(s) would keep showing gappy,
+        -- out-of-order workspace numbers instead of a clean 1..N layout.
+        --
+        -- Force a config reload here so smw's own `config.reloaded` handler
+        -- runs and remaps everything, instead of reaching into its internal
+        -- (non-public) API ourselves.
+        hl.on("monitor.removed", function()
+          hl.exec_cmd("hyprctl reload")
+        end)
+      '';
       settings = {
+        smw = lib.optionalAttrs useSplitMonitorWorkspaces {
+          _var = lua ''
+            (function()
+              package.path = package.path .. ";${inputs.split-monitor-workspaces}/lua/?.lua"
+              return require("split-monitor-workspaces")
+            end)()'';
+        };
         bind = let
           lock_cmd = lib.getExe (pkgs.writeShellScriptBin "lock-cmd" ''
             #!/usr/bin/env bash
@@ -109,77 +161,113 @@ in {
           '');
         in
           [
-            (bind "SUPER + RETURN" (dsp.exec "alacritty"))
-            (bind "SUPER + P" (dsp.exec "wm-menu"))
-            (bind "SUPER + L" (dsp.exec "${lock_cmd}"))
+            (bindOpts "SUPER + RETURN" (dsp.exec "${lib.getExe pkgs.alacritty}") {description = "Open a terminal (Alacritty)";})
+            (bindOpts "SUPER + P" (dsp.exec "${lib.getExe pkgs.wm-menu}") {description = "Open the application launcher";})
+            (bindOpts "SUPER + L" (dsp.exec "${lock_cmd}") {description = "Lock the session";})
 
             # Window management
-            (bind "SUPER + Q" dsp.close)
-            (bind "SUPER + SHIFT + Q" dsp.exit)
-            (bind "SUPER + CTRL + Q" (dsp.exec "hyprlock"))
-            (bind "SUPER + V" dsp.float)
-            (bind "SUPER + F" dsp.fullscreen)
+            (bindOpts "SUPER + Q" dsp.close {description = "Close the focused window";})
+            (bindOpts "SUPER + SHIFT + Q" dsp.exit {description = "Exit Hyprland";})
+            (bindOpts "SUPER + V" dsp.float {description = "Toggle floating for the focused window";})
+            (bindOpts "SUPER + F" dsp.fullscreen {description = "Toggle fullscreen for the focused window";})
 
             # Focus
-            (bind "SUPER + left" (dsp.focus "left"))
-            (bind "SUPER + right" (dsp.focus "right"))
-            (bind "SUPER + up" (dsp.focus "up"))
-            (bind "SUPER + down" (dsp.focus "down"))
+            (bindOpts "SUPER + down" (dsp.focus "down") {description = "Focus the window below";})
+            (bindOpts "SUPER + left" (dsp.focus "left") {description = "Focus the window to the left";})
+            (bindOpts "SUPER + right" (dsp.focus "right") {description = "Focus the window to the right";})
+            (bindOpts "SUPER + up" (dsp.focus "up") {description = "Focus the window above";})
 
             # Swap windows
-            (bind "SUPER + SHIFT + left" (dsp.swap "left"))
-            (bind "SUPER + SHIFT + right" (dsp.swap "right"))
-            (bind "SUPER + SHIFT + up" (dsp.swap "up"))
-            (bind "SUPER + SHIFT + down" (dsp.swap "down"))
+            (bindOpts "SUPER + CTRL + down" (dsp.swap "down") {description = "Swap the focused window with the one below";})
+            (bindOpts "SUPER + CTRL + left" (dsp.swap "left") {description = "Swap the focused window with the one to the left";})
+            (bindOpts "SUPER + CTRL + right" (dsp.swap "right") {description = "Swap the focused window with the one to the right";})
+            (bindOpts "SUPER + CTRL + up" (dsp.swap "up") {description = "Swap the focused window with the one above";})
+
+            # Move active window to another monitor in the given direction.
+            # `silent` keeps focus on the source monitor.
+            (bindOpts "SUPER + SHIFT + down" (dsp.moveToDirection "down") {description = "Move the focused window to the monitor below";})
+            (bindOpts "SUPER + SHIFT + left" (dsp.moveToDirection "left") {description = "Move the focused window to the monitor on the left";})
+            (bindOpts "SUPER + SHIFT + right" (dsp.moveToDirection "right") {description = "Move the focused window to the monitor on the right";})
+            (bindOpts "SUPER + SHIFT + up" (dsp.moveToDirection "up") {description = "Move the focused window to the monitor above";})
 
             # Screenshots
-            (bind "Print" (dsp.exec "${hyprshot} -m region --clipboard-only"))
-            (bind "SHIFT + Print" (dsp.exec "${hyprshot} -m window --clipboard-only"))
-            (bind "CTRL + Print" (dsp.exec "${hyprshot} -m output --clipboard-only"))
-            (bind "SUPER + SHIFT + S" (dsp.exec "${hyprshot} -m region"))
+            (bindOpts "Print" (dsp.exec "${hyprshot} -m region --clipboard-only") {description = "Screenshot a region to the clipboard";})
+            (bindOpts "SHIFT + Print" (dsp.exec "${hyprshot} -m window --clipboard-only") {description = "Screenshot the focused window to the clipboard";})
+            (bindOpts "CTRL + Print" (dsp.exec "${hyprshot} -m output --clipboard-only") {description = "Screenshot the focused output to the clipboard";})
+            (bindOpts "SUPER + SHIFT + Print" (dsp.exec "${hyprshot} -m region") {description = "Screenshot a region to a file";})
 
             # Clipboard history / notifications
-            (bind "SUPER + C" (dsp.exec "alacritty --class clipse -e ${pkgs.clipse}/bin/clipse"))
-            (bind "SUPER + N" (dsp.exec "${swaync-client} -t -sw"))
-            (bind "SUPER + SHIFT + N" (dsp.exec "${swaync-client} -d -sw"))
+            (bindOpts "SUPER + C" (dsp.exec "alacritty --class clipse -e ${pkgs.clipse}/bin/clipse") {description = "Open clipboard history";})
+            (bindOpts "SUPER + N" (dsp.exec "${swaync-client} -t -sw") {description = "Toggle the notification center";})
+            (bindOpts "SUPER + SHIFT + N" (dsp.exec "${swaync-client} -d -sw") {description = "Toggle do-not-disturb";})
 
-            (bind "XF86AudioPlay" (dsp.exec "${pkgs.playerctl}/bin/playerctl -a play-pause"))
+            (bindOpts "XF86AudioPlay" (dsp.exec "${pkgs.playerctl}/bin/playerctl -a play-pause") {description = "Play/pause media";})
 
-            (bind "ALT + TAB" (dsp.exec "${snappy-switcher} next"))
+            (bindOpts "ALT + TAB" (dsp.exec "${snappy-switcher} next") {description = "Switch to the next window";})
 
-            (bind "ALT + SHIFT + Tab" (dsp.exec "${snappy-switcher} prev"))
+            (bindOpts "ALT + SHIFT + Tab" (dsp.exec "${snappy-switcher} prev") {description = "Switch to the previous window";})
 
             # Volume keys
             (bindOpts "XF86AudioRaiseVolume" (dsp.exec "wpctl set-volume @ 5%+") {
               locked = true;
               repeating = true;
+              description = "Raise volume by 5%";
             })
             (bindOpts "XF86AudioLowerVolume" (dsp.exec "wpctl set-volume @ 5%-") {
               locked = true;
               repeating = true;
+              description = "Lower volume by 5%";
             })
-            (bindOpts "XF86AudioMute" (dsp.exec "wpctl set-mute @ toggle") {locked = true;})
-            (bindOpts "XF86AudioMicMute" (dsp.exec "wpctl set-mute u/DEFAULT_AUDIO_SOURCE@ toggle") {locked = true;})
+            (bindOpts "XF86AudioMute" (dsp.exec "wpctl set-mute @ toggle") {
+              locked = true;
+              description = "Toggle mute";
+            })
+            (bindOpts "XF86AudioMicMute" (dsp.exec "wpctl set-mute u/DEFAULT_AUDIO_SOURCE@ toggle") {
+              locked = true;
+              description = "Toggle microphone mute";
+            })
 
             # Backlight keys
             (bindOpts "XF86MonBrightnessUp" (dsp.exec "${brightnessctl} -e4 -n2 set 5%+") {
               locked = true;
               repeating = true;
+              description = "Raise screen brightness by 5%";
             })
             (bindOpts "XF86MonBrightnessDown" (dsp.exec "${brightnessctl} -e4 -n2 set 5%-") {
               locked = true;
               repeating = true;
+              description = "Lower screen brightness by 5%";
             })
 
             # Mouse move/resize
-            (bindOpts "SUPER + mouse:272" dsp.drag {mouse = true;})
-            (bindOpts "SUPER + mouse:273" dsp.resize {mouse = true;})
+            (bindOpts "SUPER + mouse:272" dsp.drag {
+              mouse = true;
+              description = "Drag-move the focused window with the mouse";
+            })
+            (bindOpts "SUPER + mouse:273" dsp.resize {
+              mouse = true;
+              description = "Resize the focused window with the mouse";
+            })
 
-            (bindOpts "switch:on:Lid Switch" (lua ''hl.dsp.dpms({ action = "off" })'') {locked = true;})
-            (bindOpts "switch:off:Lid Switch" (lua ''hl.dsp.dpms({ action = "on" })'') {locked = true;})
+            (bindOpts "switch:on:Lid Switch" (lua (mkDpms "off")) {
+              locked = true;
+              description = "Turn the screen off when the laptop lid closes";
+            })
+            (bindOpts "switch:off:Lid Switch" (lua (mkDpms "on")) {
+              locked = true;
+              description = "Turn the screen on when the laptop lid opens";
+            })
           ]
           ++ layoutBinds
           ++ workspaceBinds;
+
+        mod = {
+          _var = "SUPER";
+        };
+
+        shiftMod = {
+          _var = "SUPER + SHIFT";
+        };
 
         monitor = [
           {
@@ -234,7 +322,9 @@ in {
             key_press_enables_dpms = true;
             lockdead_screen_delay = 5000;
             mouse_move_enables_dpms = false;
+            vrr = 0;
           };
+          render.direct_scanout = false;
           cursor = {
             no_hardware_cursors = true;
           };
@@ -268,7 +358,7 @@ in {
           ([
               "GDK_BACKEND,wayland"
               "GDK_SCALE,${
-                if (isFreyr || isHeimdall)
+                if (isFreyr || isHeimdall || isWork)
                 then "1"
                 else "2"
               }"
@@ -283,7 +373,7 @@ in {
               "HYPRCURSOR_SIZE,24"
               "_JAVA_AWT_WM_NONREPARENTING,1"
             ]
-            ++ lib.optionals isMjolnir [
+            ++ lib.optionals (isMjolnir || isWork) [
               "GBM_BACKEND,nvidia-drm"
               "LIBVA_DRIVER_NAME,iHD"
               "NVD_BACKEND,direct"
@@ -331,6 +421,13 @@ in {
         };
       };
     };
+
+    home.packages = [
+      (pkgs.writeShellScriptBin "recover-hyprland" ''
+        set -euo pipefail
+        exec ${lib.getExe config.programs.hyprlock.package}
+      '')
+    ];
 
     programs.hyprshot.enable = true;
     services.hyprpolkitagent.enable = true;

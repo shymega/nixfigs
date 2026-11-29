@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2023-2026 Dom 'shymega' Rodriguez <shymega@shymega.org.uk>
+#
+# SPDX-License-Identifier: GPL-3.0-only
 {
   pkgs,
   config,
@@ -6,16 +9,28 @@
   ...
 } @ args: let
   hasosConfig = builtins.hasAttr "osConfig" args;
-  windowManager = args.osConfig.nixfigs.graphical.windowManagers.selectedWindowManager or "hyprland";
-  hostIs = name: hasosConfig && args.osConfig ? config && args.osConfig.networking.hostName == name;
+  hostIs = name: hasosConfig && args.osConfig.networking.hostName == name;
 
   isMjolnir = hostIs "MJOLNIR-LINUX";
   isFreyr = hostIs "FREYR-LINUX";
   isHeimdall = hostIs "HEIMDALL-LINUX";
+  isWork = hostIs "ct-lt-2506-nixos";
+  needsNoAtomicDrm = args.osConfig.nixfigs.graphical.needsNoAtomicDrm or false;
 
-  lockScripts = import ./session-lock.nix {inherit pkgs;};
+  lockScripts = import ./session-lock.nix {inherit pkgs lib;};
   lockPrep = lib.getExe lockScripts.lockPrep;
   unlockResume = lib.getExe lockScripts.unlockResume;
+  wasScheduledWake = lib.getExe lockScripts.wasScheduledWake;
+  lockAndWait = lib.getExe lockScripts.lockAndWait;
+
+  mkDpms = x:
+    assert lib.assertMsg (x == "on" || x == "off")
+    "mkDpms: `x` must be \"on\" or \"off\", got \"${x}\""; "hl.dsp.dpms({ action = \"${x}\" })";
+
+  # Shared by `lock_cmd` and `after_sleep_cmd` below: both just need "make
+  # sure hyprlock is running, launch it in its own scope if not" (see
+  # `hyprlockLaunch` in session-lock.nix for why "its own scope" matters).
+  lockCmd = lib.getExe lockScripts.hyprlockLaunch;
 in {
   imports = with inputs; [
     hyprland.homeManagerModules.default
@@ -27,7 +42,7 @@ in {
     in
       lib.getExe default;
 
-    hyprshot = lib.getExe pkgs.unstable.hyprshot;
+    hyprshot = lib.getExe pkgs.hyprshot;
     brightnessctl = lib.getExe pkgs.brightnessctl;
     swaync-client = "${pkgs.swaynotificationcenter}/bin/swaync-client";
 
@@ -63,39 +78,6 @@ in {
     splitWorkspace = ws: lua ''smw.workspace("${toString ws}")'';
     splitMoveToWorkspace = ws: lua ''smw.move_to_workspace("${toString ws}")'';
 
-    # hy3 (i3/sway-like tabbed/tiling layout) is always loaded as a Hyprland
-    # plugin so it's available for the whole session; which layout is
-    # *active* (`general:layout`) is then flipped at runtime via `hyprctl`,
-    # so switching to/from hy3 never needs a NixOS/home-manager rebuild.
-    hy3Package = inputs.hy3.packages.${pkgs.stdenv.hostPlatform.system}.hy3;
-
-    # `hl.plugin.hy3` is only populated once the hy3 plugin finishes loading
-    # (asynchronously, after the config script's first pass), so these must
-    # be deferred closures rather than plain expressions: `hl.bind` evaluates
-    # its dispatcher argument eagerly while building the bind table, and
-    # indexing `hl.plugin.hy3` at that point (before the plugin has
-    # registered) is what throws "attempting to index a nil value (field
-    # 'hy3')".
-    hy3 = {
-      makeTabGroup = lua ''function() hl.plugin.hy3.make_group("tab", { toggle = true }) end'';
-      toggleTabbed = lua ''function() hl.plugin.hy3.change_group("toggletab") end'';
-      focusTab = dir: lua ''function() hl.plugin.hy3.focus_tab({ direction = "${dir}", wrap = true }) end'';
-    };
-
-    # Toggles `general:layout` between hy3 and the statically-configured
-    # base `layout` (master/dwindle) via `hyprctl keyword`, so the active
-    # layout can be switched at runtime without touching the Nix config.
-    hy3ToggleScript = lib.getExe (pkgs.writeShellScriptBin "hypr-toggle-hy3" ''
-      #!/usr/bin/env bash
-      set -euo pipefail
-      current="$(hyprctl getoption general:layout -j | ${lib.getExe pkgs.jq} -r '.str')"
-      if [ "$current" = "hy3" ]; then
-        hyprctl keyword general:layout "${layout}"
-      else
-        hyprctl keyword general:layout hy3
-      fi
-    '');
-
     bindOpts = keys: dispatcher: opts: {
       _args = [
         keys
@@ -104,73 +86,12 @@ in {
       ];
     };
 
-    # Renders every registered bind's `description` (see `bindOpts` calls
-    # below) as a searchable rofi cheatsheet, sourced live from
-    # `hyprctl binds -j` so it never drifts from what's actually bound.
-    hyprBindsHelpScript = lib.getExe (pkgs.writeShellScriptBin "hypr-binds-help" ''
-      #!/usr/bin/env bash
-      set -euo pipefail
-      hyprctl binds -j |
-        ${lib.getExe pkgs.jq} -r 'def getbit($position; $n):
-          fmod($n/($position|exp2)|floor;2) | fabs;
-
-        def mod($position; $name):
-            if getbit($position; .modmask) == 1 then $name + " + " else "" end;
-
-        .[] | .description + "|" + mod(6; "SUPER") + mod(2; "Ctrl") + mod(3; "Alt") + mod(0; "Shift") + .key
-        ' | ${lib.getExe' pkgs.util-linux "column"} -t -s "|" |
-        rofi -dmenu -i -sync -p "Bind" -format e -case-smart -l 40 -theme-str "listview {columns: 4;}"
-    '');
-
-    # Drives the non-hy3 layout-specific binds below, and is the layout the
-    # runtime toggle (`hy3ToggleScript`) falls back to when switching away
-    # from hy3.
-    layout = "master";
-
-    # The layout Hyprland actually starts in. hy3 is the default for now;
-    # `SUPER + SHIFT + T` toggles back to `layout` above at runtime.
-    defaultLayout = "hy3";
-
-    layoutBinds =
-      if layout == "master"
-      then [
-        (bindOpts "SUPER + J" (dsp.layout "swapwithmaster") {description = "master: swap the focused window with the master";})
-        (bindOpts "SUPER + M" (dsp.layout "focusmaster") {description = "master: focus the master window";})
-        (bindOpts "SUPER + I" (dsp.layout "addmaster") {description = "master: add the focused window to the master area";})
-        (bindOpts "SUPER + D" (dsp.layout "removemaster") {description = "master: remove the focused window from the master area";})
-        (bindOpts "SUPER + O" (dsp.layout "orientationnext") {description = "master: cycle the master area orientation";})
-      ]
-      else [
-        (bindOpts "SUPER + J" (dsp.layout "togglesplit") {description = "dwindle: toggle the split orientation";})
-        (bindOpts "SUPER + SHIFT + P" dsp.pseudo {description = "dwindle: toggle pseudotiling for the focused window";})
-      ];
-
-    # hy3-exclusive dispatchers (tab groups). These are always bound: they
-    # only do something meaningful once `general:layout` is switched to hy3
-    # (see `hy3ToggleScript`), and are harmless no-ops under master/dwindle.
-    #
-    # Each bind below carries a native `description`, so the full list with
-    # explanations is queryable at runtime via `hyprctl binds`.
-    #
-    # Arrow-key focus/swap/move binds above are unchanged: Hyprland's core
-    # movefocus/movewindow dispatchers work against any active layout,
-    # including hy3, so they don't need hy3-specific replacements.
-    hy3Binds = [
-      (bindOpts "SUPER + SHIFT + T" (dsp.exec hy3ToggleScript) {
-        description = "hy3: toggle the active layout between hy3 and master at runtime (no rebuild)";
-      })
-      (bindOpts "SUPER + T" hy3.makeTabGroup {
-        description = "hy3: turn the focused node into a tab group, or dissolve it back out";
-      })
-      (bindOpts "SUPER + SHIFT + G" hy3.toggleTabbed {
-        description = "hy3: toggle tabbed layout on the focused node's group";
-      })
-      (bindOpts "SUPER + bracketleft" (hy3.focusTab "l") {
-        description = "hy3: focus the previous tab in the group";
-      })
-      (bindOpts "SUPER + bracketright" (hy3.focusTab "r") {
-        description = "hy3: focus the next tab in the group";
-      })
+    layoutBinds = [
+      (bindOpts "SUPER + J" (dsp.layout "swapwithmaster") {description = "master: swap the focused window with the master";})
+      (bindOpts "SUPER + M" (dsp.layout "focusmaster") {description = "master: focus the master window";})
+      (bindOpts "SUPER + I" (dsp.layout "addmaster") {description = "master: add the focused window to the master area";})
+      (bindOpts "SUPER + D" (dsp.layout "removemaster") {description = "master: remove the focused window from the master area";})
+      (bindOpts "SUPER + O" (dsp.layout "orientationnext") {description = "master: cycle the master area orientation";})
     ];
 
     toWorkspaceKey = n:
@@ -193,13 +114,12 @@ in {
         ]
     ) (lib.range 1 10);
   in {
-    enable = windowManager == "hyprland";
+    enable = true;
     package = null;
     portalPackage = null;
     systemd.enable = true;
     xwayland.enable = true;
     configType = "lua";
-    plugins = [hy3Package];
     extraConfig = lib.optionalString useSplitMonitorWorkspaces ''
       smw.setup({
         workspace_count = 10,
@@ -244,7 +164,6 @@ in {
           (bindOpts "SUPER + RETURN" (dsp.exec "${lib.getExe pkgs.alacritty}") {description = "Open a terminal (Alacritty)";})
           (bindOpts "SUPER + P" (dsp.exec "${lib.getExe pkgs.wm-menu}") {description = "Open the application launcher";})
           (bindOpts "SUPER + L" (dsp.exec "${lock_cmd}") {description = "Lock the session";})
-          (bindOpts "SUPER + H" (dsp.exec hyprBindsHelpScript) {description = "Show all keybindings (rofi cheatsheet)";})
 
           # Window management
           (bindOpts "SUPER + Q" dsp.close {description = "Close the focused window";})
@@ -330,18 +249,17 @@ in {
             description = "Resize the focused window with the mouse";
           })
 
-          (bindOpts "switch:on:Lid Switch" (lua ''hl.dsp.dpms({ action = "off" })'') {
+          (bindOpts "switch:on:Lid Switch" (lua (mkDpms "off")) {
             locked = true;
             description = "Turn the screen off when the laptop lid closes";
           })
-          (bindOpts "switch:off:Lid Switch" (lua ''hl.dsp.dpms({ action = "on" })'') {
+          (bindOpts "switch:off:Lid Switch" (lua (mkDpms "on")) {
             locked = true;
             description = "Turn the screen on when the laptop lid opens";
           })
         ]
         ++ layoutBinds
-        ++ workspaceBinds
-        ++ hy3Binds;
+        ++ workspaceBinds;
 
       mod = {
         _var = "SUPER";
@@ -364,7 +282,7 @@ in {
           gaps_in = 2;
           gaps_out = 2;
           border_size = 2;
-          layout = defaultLayout;
+          layout = "master";
         };
         decoration = {
           rounding = 7;
@@ -404,7 +322,9 @@ in {
           key_press_enables_dpms = true;
           lockdead_screen_delay = 5000;
           mouse_move_enables_dpms = false;
+          vrr = 0;
         };
+        render.direct_scanout = false;
         cursor = {
           no_hardware_cursors = true;
         };
@@ -438,7 +358,7 @@ in {
         ([
             "GDK_BACKEND,wayland"
             "GDK_SCALE,${
-              if (isFreyr || isHeimdall)
+              if (isFreyr || isHeimdall || isWork)
               then "1"
               else "2"
             }"
@@ -453,7 +373,7 @@ in {
             "HYPRCURSOR_SIZE,24"
             "_JAVA_AWT_WM_NONREPARENTING,1"
           ]
-          ++ lib.optionals isMjolnir [
+          ++ lib.optionals (isMjolnir || isWork) [
             "GBM_BACKEND,nvidia-drm"
             "LIBVA_DRIVER_NAME,iHD"
             "NVD_BACKEND,direct"
@@ -462,6 +382,9 @@ in {
             "__GL_MaxFramesAllowed,1"
             "__GL_VRR_ALLOWED,0"
             "__VK_LAYER_NV_optimus,NVIDIA_only"
+          ]
+          ++ lib.optionals needsNoAtomicDrm [
+            "AQ_NO_ATOMIC,1"
           ]);
 
       window_rule = [
@@ -504,18 +427,40 @@ in {
 
   services.hypridle = {
     enable = config.wayland.windowManager.hyprland.enable;
-    settings = let
-      mkDpms = x: "hl.dsp.dpms({ action = \"${x}\"})";
-    in {
+    settings = {
       general = {
         # Let media players (Firefox, mpv, Steam) hold off the idle timers.
         ignore_dbus_inhibit = false;
         ignore_systemd_inhibit = false;
-        lock_cmd = "pidof hyprlock || hyprlock";
-        on_lock_cmd = "${lockPrep} && swaync-client -dn && hyprctl dispatch '${mkDpms "off"}'";
-        on_unlock_cmd = "${unlockResume} && swaync-client -df && hyprctl dispatch '${mkDpms "on"}'";
-        before_sleep_cmd = "loginctl lock-session";
-        after_sleep_cmd = "hyprctl dispatch '${mkDpms "on"}'";
+        lock_cmd = lockCmd;
+        # `|| true` after swaync-client: swaync isn't guaranteed to be up
+        # (or installed) on every session, and a failed DND toggle shouldn't
+        # abort the rest of the lock/unlock chain.
+        on_lock_cmd = "${lockPrep} && (swaync-client -dn || true) && hyprctl dispatch '${mkDpms "off"}'";
+        on_unlock_cmd = "${unlockResume} && (swaync-client -df || true) && hyprctl dispatch '${mkDpms "on"}'";
+        before_sleep_cmd = lockAndWait;
+        # hypridle's idle listener timers aren't suspend-aware and don't
+        # reset across a sleep cycle (see hyprwm/hypridle #73, #178), so a
+        # listener that already fired pre-suspend (e.g. the 90s lock-screen
+        # re-blank below) never re-arms after resume. Restarting the
+        # service gives every listener a clean slate; backgrounding it
+        # avoids killing the shell mid-restart since systemctl hands the
+        # request straight to systemd.
+        # Skip forcing the display back on when the machine was woken by an
+        # unattended RTC timer (see `wasScheduledWake`) -- nobody is there to
+        # look at it, so turning it on just leaves it lit until the next
+        # idle cycle catches up.
+        # `lockCmd` here is a self-heal, not a duplicate of `before_sleep_cmd`:
+        # hyprlock aborts outright if a monitor gets torn down and recreated
+        # while it's live-polling it (upstream hyprwm/hyprlock #991), which
+        # outputs reliably do across a suspend/resume cycle (see "removed
+        # iface" in hypridle's wayland log right at resume). Since
+        # `before_sleep_cmd` always locks before every suspend, the session
+        # is guaranteed locked by the time this runs, so a no-op `pidof`
+        # check is enough to tell "hyprlock survived" from "it died
+        # mid-suspend and needs relaunching" without leaving the bare
+        # "oopsie daisy" lock screen up until the next idle cycle relocks.
+        after_sleep_cmd = "${wasScheduledWake} || hyprctl dispatch '${mkDpms "on"}'; ${lockCmd}; (systemctl --user restart hypridle.service &disown)";
       };
       listener = [
         {
@@ -532,6 +477,14 @@ in {
           on-timeout = "hyprctl dispatch '${mkDpms "off"}'";
           on-resume = "hyprctl dispatch '${mkDpms "on"}' && brightnessctl -r";
         }
+        {
+          # Hyprland wakes the monitor on any input while hyprlock is up
+          # (e.g. typing a password), even with DPMS off. This re-blanks
+          # the screen after 90s of no further interaction with the lock
+          # screen, independent of the pre-lock idle chain above.
+          timeout = 90;
+          on-timeout = "pidof hyprlock && hyprctl dispatch '${mkDpms "off"}'";
+        }
       ];
     };
   };
@@ -543,6 +496,20 @@ in {
         hide_cursor = true;
         ignore_empty_input = true;
       };
+
+      # None of these hosts have a fingerprint reader, but hyprlock's
+      # fingerprint auth backend is on by default and, once enabled, opens a
+      # system D-Bus connection whose fd it polls in the main event loop
+      # alongside the Wayland fd. That connection reliably gets a POLLHUP
+      # right as the system actually suspends, and hyprlock treats *any*
+      # POLLHUP on a polled fd as fatal (`RASSERT` at hyprlock.cpp:412),
+      # aborting with SIGABRT instead of reconnecting. That's what was
+      # crashing hyprlock around suspend/resume on HEIMDALL-LINUX
+      # (confirmed via `coredumpctl info` -- abort landed squarely on the
+      # dbus pollfd id right as `PrepareForSleep` fired). Disabling the
+      # unused fingerprint backend keeps that dbus connection from ever
+      # being opened.
+      auth.fingerprint.enabled = false;
 
       animations = {
         enabled = true;
@@ -606,6 +573,12 @@ in {
     };
   };
 
+  home.packages = lib.optionals config.wayland.windowManager.hyprland.enable [
+    (pkgs.writeShellScriptBin "recover-hyprland" ''
+      set -euo pipefail
+      exec ${lib.getExe config.programs.hyprlock.package}
+    '')
+  ];
   services.swaync.enable = true;
 
   services.wpaperd = {
@@ -636,7 +609,7 @@ in {
   };
 
   programs.hyprshot.enable = config.wayland.windowManager.hyprland.enable;
-  services.hyprpolkitagent.enable = config.wayland.windowManager.hyprland.enable;
+  services.hyprpolkitagent.enable = true;
 
   programs.waybar = {
     enable = true;
