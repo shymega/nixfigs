@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2023-2026 Dom 'shymega' Rodriguez <shymega@shymega.org.uk>
 #
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 {
   config,
   lib,
@@ -46,11 +46,11 @@ in {
 
     environmentFile = mkOption {
       type = types.path;
-      default = config.age.secrets.bt_backup_env.path;
-      defaultText = literalExpression "config.age.secrets.bt_backup_env.path";
+      default = config.sops.secrets.bt_backup_env.path;
+      defaultText = literalExpression "config.sops.secrets.bt_backup_env.path";
       description = ''
         EnvironmentFile providing RESTIC_PASSWORD, B2_ACCOUNT_ID and
-        B2_ACCOUNT_KEY. Decrypted via agenix; the encrypted secret itself
+        B2_ACCOUNT_KEY. Decrypted via sops; the encrypted secret itself
         lives in the private nixfigs-secrets repo, not here.
       '';
     };
