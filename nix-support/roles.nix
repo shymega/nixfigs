@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2023-2026 Dom 'shymega' Rodriguez <shymega@shymega.org.uk>
 #
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 rec {
   roles = [
     "clockworkpi-dev"
@@ -31,26 +31,41 @@ rec {
     "wsl"
   ];
   utils = rec {
-    checkRoles = targetRoles: configOrHostRoles: let
-      # Private helper function
-      checkRole = role: (builtins.elem role roles);
+    inherit roles;
 
-      # Normalize target roles to list
-      rolesList =
+    normalizeRoles = configOrHostRoles:
+      if builtins.isAttrs configOrHostRoles
+      then configOrHostRoles.nixfigs.meta.rolesEnabled
+      else configOrHostRoles;
+
+    checkRole = role: builtins.elem role roles;
+    checkRoleIn = targetRole: hostRoles:
+      (checkRole targetRole) && (builtins.elem targetRole (normalizeRoles hostRoles));
+    checkRoles = targetRoles: hostRoles: let
+      targets =
         if builtins.isList targetRoles
         then targetRoles
         else [targetRoles];
-
-      # Auto-detect if second argument is config (attrset with nixfigs) or hostRoles (list)
-      isConfig = builtins.isAttrs configOrHostRoles;
-
-      enabledRoles =
-        if isConfig
-        then configOrHostRoles.nixfigs.meta.rolesEnabled
-        else configOrHostRoles; # treat as hostRoles list
+      enabledRoles = normalizeRoles hostRoles;
     in
-      # Check if any target role is valid AND any target role is enabled
-      (builtins.any checkRole rolesList)
-      && (builtins.any (role: builtins.elem role enabledRoles) rolesList);
+      (builtins.any checkRole targets)
+      && (builtins.any (role: builtins.elem role enabledRoles) targets);
+    checkAllRoles = targetRoles: hostRoles: let
+      targets =
+        if builtins.isList targetRoles
+        then targetRoles
+        else [targetRoles];
+      enabledRoles = normalizeRoles hostRoles;
+    in
+      (builtins.all checkRole targets)
+      && (builtins.all (role: builtins.elem role enabledRoles) targets);
+    roleUtils = {
+      inherit
+        checkRole
+        checkRoleIn
+        checkRoles
+        checkAllRoles
+        ;
+    };
   };
 }
