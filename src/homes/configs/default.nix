@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2023-2026 Dom 'shymega' Rodriguez <shymega@shymega.org.uk>
 #
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 {
   inputs,
   pkgs,
@@ -8,9 +8,11 @@
   username,
   hostPlatform,
   lib,
+  libx,
   ...
 }: let
-  inherit (lib) isPC homePrefix getExe';
+  inherit (libx) isPC homePrefix isNixOS isLinux isDarwin;
+  inherit (lib) getExe';
   homeDirectory = let
     getHomeDirectory = username: homePrefix + "/${username}";
   in
@@ -51,9 +53,16 @@
 in {
   imports = with inputs; [
     ./network-targets.nix
+    ./programs/agent-sandbox.nix
+    ./programs/alacritty.nix
+    ./programs/antigravity-cli.nix
+    ./programs/claude-code.nix
     ./programs/hyprland.nix
+    ./programs/opencode.nix
+    ./programs/pi-coding-agent.nix
     ./programs/sway.nix
-    agenix.homeManagerModules.default
+    ./programs/wezterm.nix
+    sops-nix.homeManagerModules.default
     nix-index-database.homeModules.nix-index
     _1password-shell-plugins.hmModules.default
     nixfigs-secrets.user
@@ -65,14 +74,17 @@ in {
     inherit username homeDirectory;
     enableNixpkgsReleaseCheck = true;
     stateVersion = "26.05";
+    sessionVariables =
+      {
+        OLLAMA_HOST = "mjolnir-linux.laperm-anoles.ts.net:11434";
+      }
+      // config.systemd.user.sessionVariables;
     packages = with pkgs;
       [
-        aerc
         age
         alejandra
         alsa-utils
         android-tools
-        asciinema
         b4
         bat
         bc
@@ -81,7 +93,6 @@ in {
         cocogitto
         curl
         dateutils
-        devenv
         dex
         difftastic
         distrobox
@@ -112,12 +123,12 @@ in {
         leafnode
         libnotify
         lynx
-        m4
         mkcert
         mpc
         mprisence
         mpv
         mupdf
+        nb
         ncmpcpp
         neomutt
         networkmanagerapplet
@@ -130,6 +141,7 @@ in {
         p7zip
         pass
         pdftk
+        pi-coding-agent
         pizauth
         playerctl
         pre-commit
@@ -152,15 +164,12 @@ in {
         sbcl
         scrcpy
         senpai
-        shikane
-        speedtest-go
-        spring-boot-cli
+        sshfs
         statix
         step-cli
         swaks
         taskwarrior-tui
         tea
-        tigervnc
         timewarrior
         tmuxp
         toolbox
@@ -168,11 +177,8 @@ in {
         twilight-kde
         units
         unrar
-        unstable.antigravity-cli
         unstable.beeper
-        unstable.claude-code
         unstable.isync-patched
-        unstable.opencode
         unzip
         uv
         vdirsyncer
@@ -180,6 +186,7 @@ in {
         wayfarer
         waypipe
         wayvnc
+        weechatWithChathistory
         wezterm
         wf-recorder
         wget
@@ -191,14 +198,14 @@ in {
         zellij
         zip
         (pkgs.doomEmacs {
-          doomDir = inputs.nixfigs-doom-emacs;
+          doomDir = "${inputs.self}/config/doom-emacs";
           doomLocalDir = "${homeDirectory}/.local/state/doom";
           emacs = pkgs.emacs-pgtk;
           experimentalFetchTree = true;
         })
-        inputs.agenix.packages.${hostPlatform}.default
+        inputs.sops-nix.packages.${hostPlatform}.default
+        inputs.snappy-switcher.packages.${hostPlatform}.default
       ]
-      ++ rustCrates
       ++ (
         with pkgs;
           lib.optionals isPC (
@@ -213,7 +220,19 @@ in {
       )
       ++ (with pkgs; [(git-wip.override {wipPrefix = "shymega";})])
       ++ rustCrates
-      ++ [inputs.snappy-switcher.packages.${hostPlatform}.default];
+      ++ (with pkgs; [
+        clipman
+        grim
+        ollama
+        slurp
+        sway-contrib.grimshot
+        swayidle
+        swaylock
+        waybar
+        wdisplays
+        wf-recorder
+        wl-clipboard
+      ]);
   };
 
   services = {
@@ -249,15 +268,11 @@ in {
         allow-loopback-pinentry
       '';
     };
-    kanshi = {
-      enable = true;
-      systemdTarget = "graphical-session.target";
-    };
     gnome-keyring = {
       enable = true;
       components = ["secrets"];
     };
-    mpd-discord-rpc.enable = true;
+    mpd-discord-rpc.enable = false;
     mpris-proxy.enable = true;
     mpdris2.enable = true;
     emacs = {
@@ -285,13 +300,50 @@ in {
   ];
 
   programs = {
+    tmux = {
+      enable = true;
+      shortcut = lib.mkDefault "b";
+      aggressiveResize = (isNixOS || isLinux) && !isDarwin;
+      baseIndex = 0;
+      keyMode = "emacs";
+      newSession = false;
+      terminal = "tmux-256color";
+      escapeTime = 0;
+      secureSocket = false; # FIXME: Force tmux to use /tmp for sockets (WSL2 compat)
+      mouse = true;
+      focusEvents = true;
+
+      extraConfig = ''
+        # https://old.reddit.com/r/tmux/comments/mesrci/tmux_2_doesnt_seem_to_use_256_colors/
+        set -g default-terminal "tmux-256color"
+        set -ga terminal-overrides ",*256col*:Tc"
+        set -ga terminal-overrides '*:Ss=\E[%p1%d q:Se=\E[ q'
+        set-environment -g COLORTERM "truecolor"
+
+        # easy-to-remember split pane commands
+        bind | split-window -h -c "#{pane_current_path}"
+        bind - split-window -v -c "#{pane_current_path}"
+        bind c new-window -c "#{pane_current_path}"
+
+        bind-key -n Home send Escape "OH"
+        bind-key -n End send Escape "OF"
+        set -g window-status-format "[#I:#W(#(ps -o tpgid:1= -p #{pane_pid}),#{pane_current_path})#F]"
+        set -g window-status-current-format "[#I:#W(#(ps -o tpgid:1= -p #{pane_pid}),#{pane_current_path})#F]"
+
+        # Pass OSC 8 hyperlinks through to the outer terminal so URLs stay
+        # clickable (hold Shift in Alacritty to bypass tmux's mouse grab).
+        set -as terminal-features ",*:hyperlinks"
+      '';
+
+      clock24 = true;
+      historyLimit = 10000;
+    };
     _1password-shell-plugins = {
       enable = true;
       plugins = with pkgs; [
         awscli2
         cachix
         flyctl
-        gh
         hcloud
         wrangler
       ];
@@ -299,7 +351,7 @@ in {
     zsh.enable = false;
     bash.enable = true;
     obs-studio = {
-      enable = false;
+      enable = true;
       plugins = with pkgs.obs-studio-plugins; [
         wlrobs
         obs-backgroundremoval
@@ -331,28 +383,36 @@ in {
     };
     atuin = {
       enable = true;
-      package = pkgs.unstable.atuin;
+      package = pkgs.atuin;
+      daemon.enable = true;
       enableBashIntegration = true;
       enableFishIntegration = true;
       settings = {
-        style = "auto";
-        inline_height = 0;
-        key_path = config.age.secrets.atuin_key.path;
-        sync_address = "https://api.atuin.sh";
+        ai.enabled = true;
         auto_sync = true;
         dialect = "uk";
-        secrets_filter = true;
         enter_accept = false;
+        inline_height = 0;
+        key_path = config.sops.secrets.atuin_key.path;
+        session_path = config.sops.secrets.atuin_session.path;
+        secrets_filter = true;
+        search_mode = "fuzzy";
+        show_preview = true;
+        style = "auto";
+        sync_address = "https://api.atuin.sh";
+        sync_frequency = 0;
+        update_check = false;
         workspaces = true;
-        sync_frequency = 900;
+        threads.capture = true;
         sync = {
           records = true;
         };
         daemon = {
           enabled = true;
-          systemd_socket = true;
-          sync_frequency = 900;
+          autostart = true;
+          inherit (config.programs.atuin.settings) sync_frequency;
         };
+        pty_proxy.enabled = true;
       };
     };
     nix-index-database.comma.enable = true;
@@ -426,42 +486,43 @@ in {
   news.display = "silent";
 
   systemd.user = let
-    atuinDataDir = "${config.xdg.dataHome}/atuin";
-    atuinCommonConfig = {
-      ConditionPathIsDirectory = atuinDataDir;
-      ConditionPathExists = "${config.xdg.configHome}/atuin/config.toml";
-    };
     taskwCommonConfig = {
       ConditionPathExists = "${config.xdg.configHome}/task/taskrc";
       ConditionPathIsDirectory = "${config.xdg.dataHome}/task";
     };
-  in {
-    sockets.atuin-daemon = {
+
+    # Apps that live outside the Nix store (Flatpaks, plus 1Password/Beeper
+    # as installed on the host): resolved through a login shell so they're
+    # found via the host $PATH rather than a Nix store path. Watched over
+    # by systemd --user and started as a dependency of the graphical
+    # session, so this works the same under Sway, Hyprland and KDE Plasma.
+    mkSessionApp = {
+      description,
+      command,
+      extraAfter ? [],
+    }: {
       Unit = {
-        Description = "Unix socket activation for atuin shell history daemon";
+        Description = description;
+        PartOf = ["graphical-session.target"];
+        # PartOf alone gives no start-ordering guarantee, so without this
+        # these can race Hyprland's env-import/hyprland-session.target
+        # exec-once and fail to launch until the compositor is restarted.
+        After = ["graphical-session.target"] ++ extraAfter;
       };
-
-      Socket = {
-        ListenStream = "%t/atuin.sock";
-        SocketMode = "0600";
-        RemoveOnStop = true;
+      Service = {
+        ExecStart = ''${lib.getExe pkgs.bash} -lc "${command}"'';
+        Restart = "on-failure";
+        RestartSec = 5;
       };
-
-      Install = {
-        WantedBy = ["sockets.target"];
-      };
+      Install.WantedBy = ["graphical-session.target"];
     };
 
+    # Electron apps grab the Wayland GlobalShortcutsPortal for global
+    # keyboard shortcuts by default; disable it so they don't grab the
+    # keyboard.
+    noGrab = "--disable-features=GlobalShortcutsPortal";
+  in {
     timers = {
-      atuin-sync = {
-        Unit =
-          atuinCommonConfig
-          // {
-            Description = "Atuin - Sync Service Timer";
-          };
-        Timer.OnCalendar = "*:0/30";
-        Install.WantedBy = ["timers.target"];
-      };
       task-sync = {
         Unit =
           taskwCommonConfig
@@ -481,34 +542,6 @@ in {
     };
     tmpfiles.rules = ["L %t/discord-ipc-0 - - - - app/com.discordapp.Discord/discord-ipc-0"];
     services = {
-      atuin-daemon = {
-        Unit = {
-          Description = "atuin shell history daemon";
-          Requires = ["atuin-daemon.socket"];
-        };
-        Service = {
-          ExecStart = "${getExe' pkgs.atuin "atuin"} daemon";
-          Environment = ["ATUIN_LOG=info"];
-          Restart = "on-failure";
-          RestartSteps = 5;
-          RestartMaxDelaySec = 10;
-        };
-        Install = {
-          Also = ["atuin-daemon.socket"];
-          WantedBy = ["default.target"];
-        };
-      };
-      atuin-sync = {
-        Unit =
-          atuinCommonConfig
-          // {
-            Description = "Atuin - Sync Service";
-          };
-        Service = {
-          Type = "oneshot";
-          ExecStart = "${getExe' pkgs.atuin "atuin"} sync";
-        };
-      };
       task-sync = {
         Unit =
           taskwCommonConfig
@@ -522,6 +555,35 @@ in {
           ExecStartPost = "${getExe' pkgs.taskwarrior2 "task"} sync";
         };
       };
+
+      # These start iconified into the tray, so they need the tray (waybar)
+      # to already exist or they silently fall back to a normal window.
+      discord = mkSessionApp {
+        description = "Discord (Flatpak)";
+        command = "flatpak run com.discordapp.Discord -- --start-minimized ${noGrab}";
+        extraAfter = ["waybar.service"];
+      };
+      telegram = mkSessionApp {
+        description = "Telegram Desktop (Flatpak)";
+        command = "flatpak run org.telegram.desktop -- -startintray";
+        extraAfter = ["waybar.service"];
+      };
+      element = mkSessionApp {
+        description = "Element (Flatpak)";
+        command = "flatpak run im.riot.Riot -- --hidden ${noGrab}";
+        extraAfter = ["waybar.service"];
+      };
+      onepassword = mkSessionApp {
+        description = "1Password";
+        command = "1password --silent ${noGrab}";
+      };
+      beeper = mkSessionApp {
+        description = "Beeper Desktop";
+        # No CLI flag to start minimized to tray; enable "Keep Beeper
+        # minimized on launch" in its own settings instead.
+        command = "beeper ${noGrab}";
+        extraAfter = ["waybar.service"];
+      };
     };
   };
   services.kdeconnect = {
@@ -531,12 +593,18 @@ in {
   stylix = {
     enable = true;
     autoEnable = false;
+    enableReleaseChecks = true;
     base16Scheme = "${pkgs.base16-schemes}/share/themes/zenburn.yaml";
-    image = inputs.wallpaper;
+    image = "${inputs.nixfigs-wallpapers}/wallpapers/001.jpg";
+    fonts.monospace = {
+      package = pkgs.nerd-fonts.blex-mono;
+      name = "IBM Plex Mono Light";
+    };
+    fonts.sizes.terminal = 11.5;
     targets = {
       alacritty.enable = true;
       gnome.enable = true;
-      kde.enable = true;
+      kde.enable = false;
       hyprland = {
         enable = true;
         hyprpaper.enable = false;
@@ -547,6 +615,7 @@ in {
       swaylock.enable = true;
       tmux.enable = true;
       waybar.enable = true;
+      wezterm.enable = true;
     };
   };
 }
