@@ -1,10 +1,11 @@
 # SPDX-FileCopyrightText: 2023-2026 Dom 'shymega' Rodriguez <shymega@shymega.org.uk>
 #
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 {
   boot.zfs = {
     requestEncryptionCredentials = true;
     forceImportAll = true;
+    forceImportRoot = true;
   };
 
   fileSystems = {
@@ -49,18 +50,6 @@
       ];
     };
 
-    "/var/lib/ollama" = {
-      depends = ["/data/AI"];
-      device = "/data/AI/LLMs/Ollama/Models";
-      fsType = "none";
-      neededForBoot = false;
-      options = [
-        "bind"
-        "nofail"
-        "x-systemd.automount"
-      ];
-    };
-
     "/home/dzrodriguez/dev" = {
       depends = ["/data/Development"];
       device = "/data/Development";
@@ -76,7 +65,7 @@
     };
 
     "/etc/nixos" = {
-      device = "zdata/crypt/shared/nixos-config";
+      device = "ztank/crypt/shared/nixos-config";
       fsType = "zfs";
       neededForBoot = true;
     };
@@ -113,9 +102,9 @@
     };
 
     "/boot/efi" = {
-      device = "/dev/disk/by-label/EFI_DPRIM"; # DISK PRIMARY. Repalce with by-label.
+      device = "/dev/disk/by-label/ESP";
       fsType = "vfat";
-      neededForBoot = true;
+      neededForBoot = false;
       options = [
         "fmask=0022"
         "dmask=0022"
