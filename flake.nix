@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2023-2026 Dom 'shymega' Rodriguez <shymega@shymega.org.uk>
 #
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 {
   description = "Dom's Nixified Flake";
 
@@ -23,20 +23,21 @@
     inherit (rolesModule) utils;
     nixpkgs-config = {
       allowUnfree = true;
-      allowUnsupportedSystem = true;
-      allowBroken = false;
-      allowInsecurePredicate = pkg:
-        builtins.elem (inputs.nixpkgs.lib.getName pkg) [
-          # Add specific packages that need to be allowed here
-          # Example: "package-name"
-        ];
+      allowUnsupportedSystem = false;
+      allowBroken = true;
+      allowInsecurePredicate = _: true;
+      segger-jlink.acceptLicense = true;
     };
     overlays = import ./overlays {
       inherit inputs;
       inherit (inputs.nixpkgs) lib;
     };
     deploy = import ./nix-support/deploy.nix {inherit self inputs;};
-    templates = inputs.nixfigs-devenvs.templates;
+    templates =
+      inputs.the-nix-way.templates
+      // {
+        default = inputs.the-nix-way.templates.empty;
+      };
     homeConfigurations = import ./hosts/homes {inherit inputs;};
     nixosConfigurations = import ./hosts/nixos {inherit self inputs;};
     darwinConfigurations = import ./hosts/darwin {inherit self inputs;};
@@ -154,6 +155,10 @@
     };
 
     # Development tools
+    agent-sandbox = {
+      url = "github:archie-judd/agent-sandbox.nix";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
     devenv = {
       url = "github:cachix/devenv?ref=v2.4.0";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -164,8 +169,8 @@
       url = "github:Mic92/nix-ld";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    nixfigs-devenvs = {
-      url = "github:shymega/nixfigs-devenvs";
+    the-nix-way = {
+      url = "github:the-nix-way/dev-templates/20da07f93d32b954bf8f8a772c4648bee178bbfa";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nix-alien = {
@@ -216,6 +221,14 @@
     split-monitor-workspaces = {
       url = "github:zjeffer/split-monitor-workspaces?ref=v0.57.2";
       inputs.hyprland.follows = "hyprland";
+    };
+    hypr-dotw2k = {
+      url = "github:shymega/hypr-dotw2k";
+      inputs.hyprnix.follows = "hyprnix";
+      inputs.home-manager.follows = "home-manager";
+      inputs.hyprland-plugins.follows = "hyprland-plugins";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.snappy-switcher.follows = "snappy-switcher";
     };
     nix-flatpak = {
       url = "github:gmodena/nix-flatpak?ref=v0.8.0";
@@ -268,6 +281,10 @@
     };
 
     # Editor configs
+    gitalias = {
+      url = "github:GitAlias/gitalias";
+      flake = false;
+    };
     nix-doom-emacs-unstraightened = {
       url = "github:marienz/nix-doom-emacs-unstraightened";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -284,15 +301,17 @@
 
     # Private configs (dummy repos)
     nixfigs-secrets = {
-      url = "github:shymega/nixfigs-secrets";
+      url = "github:shymega/nixfigs-secrets?ref=sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
+      inputs.sops-nix.follows = "sops-nix";
+    };
+    nixfigs-secrets-work = {
+      url = "github:shymega/nixfigs-secrets-work?ref=sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.sops-nix.follows = "sops-nix";
     };
     nixfigs-networks = {
       url = "github:shymega/nixfigs-networks";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-    nixfigs-virtual = {
-      url = "github:shymega/nixfigs-virtual";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nixfigs-virtual-private = {
@@ -303,10 +322,6 @@
     # Non-flake inputs
     nixos-flake-registry = {
       url = "github:NixOS/flake-registry";
-      flake = false;
-    };
-    nixfigs-doom-emacs-personal = {
-      url = "github:shymega/nixfigs-doom-emacs";
       flake = false;
     };
 
@@ -337,10 +352,11 @@
     hyprnix = {
       url = "github:shymega/hyprnix?ref=shymega/nix-gcc-stdenv-fixes";
     };
-    agenix = {
-      url = "github:ryantm/agenix";
+    win2k-plymouth = {
+      url = "github:shymega/Win2K-Plymouth";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    nix-amd-ai.url = "github:noamsto/nix-amd-ai";
     atuin = {
       url = "github:atuinsh/atuin?ref=v18.24.8";
       inputs.nixpkgs.follows = "nixpkgs";

@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2023-2026 Dom 'shymega' Rodriguez <shymega@shymega.org.uk>
 #
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 #
 {
   config,
@@ -32,8 +32,8 @@
     extraHeaderChecks = ''
       /^Date:/i PREPEND x-ms-reactions: disallow
     '';
-    mapFiles."sasl_passwd" = config.age.secrets.postfix_sasl_passwd.path;
-    mapFiles."sender_relay" = config.age.secrets.postfix_sender_relay.path;
+    mapFiles."sasl_passwd" = config.sops.secrets.postfix_sasl_passwd.path;
+    mapFiles."sender_relay" = config.sops.secrets.postfix_sender_relay.path;
     mapFiles."generic" = pkgs.writeText "postfix_generic" ''
       root@localdomain dzrodriguez@rodriguez.org.uk
       root@rodriguez.org.uk dominic.rodriguez@rodriguez.org.uk
@@ -41,14 +41,6 @@
       @localdomain.local dominic.rodriguez@rodriguez.org.uk
       @rodriguez.org.uk dominic.rodriguez@rodriguez.org.uk
     '';
-    relayDomains = [
-      "rodriguez.org.uk"
-      "shymega.org.uk"
-    ];
-    networks = [
-      "127.0.0.0/8"
-      "[::1]/128"
-    ];
     settings.main = {
       smtp_generic_maps = "hash:/etc/postfix/generic";
       smtp_sender_dependent_authentication = "yes";
@@ -60,6 +52,14 @@
       smtp_tls_mandatory_protocols = "!SSLv2, !TLSv1, !TLSv1.1";
       smtp_sasl_security_options = "noanonymous";
       smtp_use_tls = "yes";
+      relayDomains = [
+        "rodriguez.org.uk"
+        "shymega.org.uk"
+      ];
+      mynetworks = [
+        "127.0.0.0/8"
+        "[::1]/128"
+      ];
     };
   };
 }
