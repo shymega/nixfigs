@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2023-2026 Dom 'shymega' Rodriguez <shymega@shymega.org.uk>
 #
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 {
   self,
   inputs,
@@ -10,7 +10,7 @@
   rolesModule = import ../nix-support/roles.nix;
 in rec {
   inherit (rolesModule) roles;
-  inherit (rolesModule.utils) checkRoles;
+  inherit (rolesModule.utils) checkRole checkRoleIn checkRoles checkAllRoles roleUtils;
   inherit
     (pkgs.stdenv.hostPlatform)
     isLinux
@@ -40,7 +40,7 @@ in rec {
     darwin = allDarwinSystems;
   };
   allSystems = allSystemsAttrs.darwin ++ allSystemsAttrs.linux;
-  systems = [
+  nixfigsSystems = [
     "x86_64-linux"
     "aarch64-linux"
   ];
@@ -53,7 +53,7 @@ in rec {
   isPC64 = isx86_64;
   isPC32 = isi686;
   isDarwinArm = pkgs.stdenv.hostPlatform.system == "aarch64-darwin";
-  forEachSystem = genAttrs systems;
+  forEachSystem = genAttrs nixfigsSystems;
   forAllEachSystems = genAttrs allSystems;
   homePrefix =
     if isDarwin

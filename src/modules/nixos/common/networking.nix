@@ -1,15 +1,17 @@
 # SPDX-FileCopyrightText: 2023-2026 Dom 'shymega' Rodriguez <shymega@shymega.org.uk>
 #
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 #
 {
-  lib,
+  libx,
   self,
   config,
+  pkgs,
   inputs,
   ...
 }: let
-  inherit (lib) isLinux isDarwin optionals hasSuffix;
+  inherit (libx) isNixOS;
+  inherit (pkgs.lib) optionals hasSuffix;
 in {
   networking.networkmanager = {
     dns = "systemd-resolved";
@@ -25,7 +27,7 @@ in {
     ethernet.macAddress = "stable";
     wifi.powersave = true;
     enable = true;
-    dispatcherScripts = optionals (isLinux && !isDarwin && hasSuffix "-LINUX" config.networking.hostName) [
+    dispatcherScripts = optionals (isNixOS && hasSuffix "-LINUX" config.networking.hostName) [
       {
         source = "${self}/static/nixos/rootfs/etc/NetworkManager/dispatcher.d/05-wireless-toggle";
         type = "basic";
