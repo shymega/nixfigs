@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2023-2026 Dom 'shymega' Rodriguez <shymega@shymega.org.uk>
+
+SPDX-License-Identifier: GPL-3.0-only
+-->
+
 # GitHub CI Build Setup
 
 This document describes the GitHub CI workflow for building NixOS systems and pushing to Attic cache.
