@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2023-2026 Dom 'shymega' Rodriguez <shymega@shymega.org.uk>
 #
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 {
   config,
   lib,
@@ -84,9 +84,7 @@ in {
     gnupg = {
       # Use system GPG
       home = "/var/lib/sops-nix/gnupg";
-
-      # Import GPG keys
-      sshKeyPaths = ["/etc/ssh/ssh_host_rsa_key"];
+      sshKeyPaths = [];
     };
 
     # Role-based secrets configuration - auto-generated from YAML files
