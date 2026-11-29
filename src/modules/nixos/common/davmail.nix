@@ -1,68 +1,113 @@
 # SPDX-FileCopyrightText: 2023-2026 Dom 'shymega' Rodriguez <shymega@shymega.org.uk>
 #
-# SPDX-License-Identifier: Apache-2.0
-_: {
+# SPDX-License-Identifier: GPL-3.0-only
+{
+  pkgs,
+  config,
+  ...
+}: let
+  acmeCertName = "proxy.m365.rnet.rodriguez.org.uk";
+  acmeCertDir = "/var/lib/acme/${acmeCertName}";
+  keystoreFile = "/var/lib/davmail/keystore.p12";
+
+  # Only re-runs the PKCS#12 conversion when the ACME cert/key have actually
+  # been renewed (i.e. are newer than the keystore we last built).
+  pkcs12Convert = pkgs.writeShellScript "davmail-pkcs12-convert" ''
+    set -euo pipefail
+    key="$CREDENTIALS_DIRECTORY/key.pem"
+    chain="$CREDENTIALS_DIRECTORY/fullchain.pem"
+
+    if [ ! -f "${keystoreFile}" ] || [ "$key" -nt "${keystoreFile}" ]; then
+      ${pkgs.openssl}/bin/openssl pkcs12 -export \
+        -in "$chain" \
+        -inkey "$key" \
+        -out "${keystoreFile}" \
+        -passout pass:
+    fi
+  '';
+in {
+  security.acme.certs.${acmeCertName} = {
+    group = "acme";
+    reloadServices = [config.systemd.services.davmail.name];
+  };
+
   services.davmail = {
     enable = true;
     url = "https://outlook.office365.com/EWS/Exchange.asmx";
-    config = {
-      davmail.allowRemote = "false";
-      davmail.caldavAutoSchedule = "true";
-      davmail.caldavEditNotifications = "false";
-      davmail.caldavPastDelay = "0";
-      davmail.caldavPort = "1080";
-      davmail.carddavReadPhoto = "true";
-      davmail.clientSoTimeout = "0";
-      davmail.disableGuiNotifications = "true";
-      davmail.disableTrayActivitySwitch = "true";
-      davmail.disableUpdateCheck = "true";
-      davmail.enableGraph = "true";
-      davmail.enableKeepAlive = "false";
-      davmail.enableKerberos = "false";
-      davmail.enableOidc = "true";
-      davmail.enableProxy = "false";
-      davmail.folderSizeLimit = "0";
-      davmail.forceActiveSyncUpdate = "false";
-      davmail.imapAlwaysApproxMsgSize = "true";
-      davmail.imapAutoExpunge = "true";
-      davmail.imapIdleDelay = "30";
-      davmail.imapIncludeSpecialFolders = "true";
-      davmail.imapPort = "1153";
-      davmail.keepDelay = "30";
-      davmail.ldapPort = "1081";
-      davmail.logFilePath = "/var/log/davmail/davmail.log";
-      davmail.logFileSize = "25MB";
-      davmail.mode = "O365Manual";
-      davmail.oauth.clientId = "290dc8b3-3f35-4438-af02-5edeec571f4e";
-      davmail.oauth.persistToken = "true";
-      davmail.oauth.redirectUri = "https://login.microsoftonline.com/common/oauth2/nativeclient";
-      davmail.oauth.tokenFilePath = "/var/lib/davmail/creds.properties";
-      davmail.popMarkReadOnRetr = "false";
-      davmail.popPort = "0";
-      davmail.sentKeepDelay = "0";
-      davmail.server = "true";
-      davmail.showStartupBanner = "false";
-      davmail.smtpPort = "1025";
-      davmail.smtpSaveInSent = "true";
-      davmail.ssl.nosecurecaldav = "true";
-      davmail.ssl.nosecureimap = "true";
-      davmail.ssl.nosecureldap = "true";
-      davmail.ssl.nosecurepop = "true";
-      davmail.ssl.nosecuresmtp = "true";
-      davmail.url = "https://outlook.office365.com/EWS/Exchange.asmx";
-      davmail.useSystemProxies = "false";
-      log4j.logger.davmail = "INFO";
-      log4j.logger.org.apache.http.conn.ssl = "INFO";
-      log4j.logger.org.apache.http.wire = "INFO";
-      log4j.rootLogger = "INFO";
-    };
+    config.davmail =
+      {
+        allowRemote = "true";
+        authentication = "O365DeviceCode";
+        caldavAutoSchedule = "true";
+        caldavEditNotifications = "true";
+        caldavImpersonate = "true";
+        caldavPastDelay = "0";
+        caldavPort = "1043";
+        carddavReadPhoto = "true";
+        clientSoTimeout = "600";
+        disableGuiNotifications = "true";
+        disableTrayActivitySwitch = "true";
+        disableUpdateCheck = "true";
+        enableKeepAlive = "true";
+        enableKerberos = "false";
+        enableProxy = "false";
+        folderSizeLimit = "0";
+        forceActiveSyncUpdate = "true";
+        imapAlwaysApproxMsgSize = "true";
+        imapAutoExpunge = "true";
+        imapIdleDelay = "30";
+        imapIncludeSpecialFolders = "true";
+        imapPort = "1143";
+        keepDelay = "30";
+        ldapPort = "1389";
+        logFilePath = "/var/log/davmail/davmail.log";
+        logFileSize = "25MB";
+        mode = "O365Graph";
+        oauth.persistToken = "true";
+        oauth.tokenFilePath = "/var/lib/davmail/creds.properties";
+        popPort = "0";
+        sentKeepDelay = "0";
+        server = "true";
+        showStartupBanner = "false";
+        smtpPort = "1025";
+        smtpSaveInSent = "true";
+        ssl.keystoreFile = keystoreFile;
+        ssl.keystorePass = "";
+        ssl.keystoreType = "PKCS12";
+        ssl.nosecurecaldav = "false";
+        ssl.nosecureimap = "false";
+        ssl.nosecureldap = "false";
+        ssl.nosecurepop = "false";
+        ssl.nosecuresmtp = "true";
+        url = "https://outlook.office365.com/EWS/Exchange.asmx";
+        useSystemProxies = "false";
+        userWhiteList = "\@danx.org.uk,\@rodriguez.org.uk,\@planet-community.org,\@shymega.org.uk,\@dzr.org.uk,\@domrodriguez.org.uk,\@ddr.org.uk,\@dvda.org.uk";
+      }
+      // {
+        log4j.logger.davmail = "INFO";
+        log4j.logger.httpclient.wire = "WARN";
+        log4j.logger.org.apache.commons.httpclient = "WARN";
+        log4j.logger.org.apache.http.conn.ssl = "INFO";
+        log4j.logger.org.apache.http.wire = "INFO";
+        log4j.rootLogger = "INFO";
+      };
   };
   systemd.services.davmail = {
+    after = ["acme-finished-${acmeCertName}.service"];
+    wants = ["acme-finished-${acmeCertName}.service"];
+
     serviceConfig = {
       ReadWritePaths = [
         "/var/log/davmail"
         "/var/lib/davmail"
       ];
+
+      LoadCredential = [
+        "fullchain.pem:${acmeCertDir}/fullchain.pem"
+        "key.pem:${acmeCertDir}/key.pem"
+      ];
+
+      ExecStartPre = "${pkcs12Convert}";
     };
   };
 }
