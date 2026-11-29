@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2023-2026 Dom 'shymega' Rodriguez <shymega@shymega.org.uk>
 #
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 #
 {
   lib,
@@ -16,7 +16,6 @@
     directories =
       [
         "/etc/NetworkManager/system-connections"
-        "/etc/secureboot"
         "/opt"
         "/root"
         "/usr/local"
@@ -28,9 +27,10 @@
         "/var/spool/mail"
       ]
       ++ lib.optionals
-      (config.networking.hostName == "HEIMDALL-LINUX" || config.networking.hostName == "MJOLNIR-LINUX" || config.networking.hostName == "TYR-LINUX")
+      (config.networking.hostName == "HEIMDALL-LINUX" || config.networking.hostName == "MJOLNIR-LINUX")
       [
         "/var/lib/AccountsService"
+        "/var/lib/NetworkManager"
         "/var/lib/alsa"
         "/var/lib/bluetooth"
         "/var/lib/cni"
@@ -43,9 +43,7 @@
         "/var/lib/lxc"
         "/var/lib/lxd"
         "/var/lib/machines"
-        "/var/lib/NetworkManager"
         "/var/lib/nixos"
-        "/var/lib/ollama -> private/ollama"
         "/var/lib/os-prober"
         "/var/lib/postfix"
         "/var/lib/power-profiles-daemon"
