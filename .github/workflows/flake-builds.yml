@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2023-2026 Dom 'shymega' Rodriguez <shymega@shymega.org.uk>
 #
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 name: "Build and push to private Nix cache"
 on:
   workflow_call:
@@ -25,15 +25,15 @@ jobs:
           set -Eeu
 
           # Override dummy inputs with real repositories
-          OVERRIDE_ARGS=""
-          OVERRIDE_ARGS="$OVERRIDE_ARGS --override-input nixfigs-virtual-private ${{ secrets.NIXFIGS_VIRTUAL_PRIVATE_URL }}"
-          OVERRIDE_ARGS="$OVERRIDE_ARGS --override-input nixfigs-work ${{ secrets.NIXFIGS_WORK_URL }}"
-          OVERRIDE_ARGS="$OVERRIDE_ARGS --override-input nixfigs-private ${{ secrets.NIXFIGS_PRIVATE_URL }}"
-          OVERRIDE_ARGS="$OVERRIDE_ARGS --override-input nixfigs-networks ${{ secrets.NIXFIGS_NETWORKS_URL }}"
-          OVERRIDE_ARGS="$OVERRIDE_ARGS --override-input shypkgs-private ${{ secrets.SHYPKGS_PRIVATE_URL }}"
+          OVERRIDE_ARGS=()
+          OVERRIDE_ARGS+=("--override-input" "nixfigs-virtual-private" "${{ secrets.NIXFIGS_VIRTUAL_PRIVATE_URL }}")
+          OVERRIDE_ARGS+=("--override-input" "nixfigs-work" "${{ secrets.NIXFIGS_WORK_URL }}")
+          OVERRIDE_ARGS+=("--override-input" "nixfigs-private" "${{ secrets.NIXFIGS_PRIVATE_URL }}")
+          OVERRIDE_ARGS+=("--override-input" "nixfigs-networks" "${{ secrets.NIXFIGS_NETWORKS_URL }}")
+          OVERRIDE_ARGS+=("--override-input" "shypkgs-private" "${{ secrets.SHYPKGS_PRIVATE_URL }}")
 
           # Generate matrix using the githubActions output
-          matrix="$(nix eval --json $OVERRIDE_ARGS '.#githubActions')"
+          matrix="$(nix eval --json "${OVERRIDE_ARGS[@]}" '.#githubActions')"
 
           # Filter to only include x86_64-linux and aarch64-linux systems
           filtered_matrix=$(echo "$matrix" | jq '{
@@ -124,17 +124,17 @@ jobs:
           set -Eeu
 
           # Setup override arguments for dummy inputs
-          OVERRIDE_ARGS=""
-          OVERRIDE_ARGS="$OVERRIDE_ARGS --override-input nixfigs-virtual-private ${{ secrets.NIXFIGS_VIRTUAL_PRIVATE_URL }}"
-          OVERRIDE_ARGS="$OVERRIDE_ARGS --override-input nixfigs-work ${{ secrets.NIXFIGS_WORK_URL }}"
-          OVERRIDE_ARGS="$OVERRIDE_ARGS --override-input nixfigs-private ${{ secrets.NIXFIGS_PRIVATE_URL }}"
-          OVERRIDE_ARGS="$OVERRIDE_ARGS --override-input nixfigs-networks ${{ secrets.NIXFIGS_NETWORKS_URL }}"
-          OVERRIDE_ARGS="$OVERRIDE_ARGS --override-input shypkgs-private ${{ secrets.SHYPKGS_PRIVATE_URL }}"
+          OVERRIDE_ARGS=()
+          OVERRIDE_ARGS+=("--override-input" "nixfigs-virtual-private" "${{ secrets.NIXFIGS_VIRTUAL_PRIVATE_URL }}")
+          OVERRIDE_ARGS+=("--override-input" "nixfigs-work" "${{ secrets.NIXFIGS_WORK_URL }}")
+          OVERRIDE_ARGS+=("--override-input" "nixfigs-private" "${{ secrets.NIXFIGS_PRIVATE_URL }}")
+          OVERRIDE_ARGS+=("--override-input" "nixfigs-networks" "${{ secrets.NIXFIGS_NETWORKS_URL }}")
+          OVERRIDE_ARGS+=("--override-input" "shypkgs-private" "${{ secrets.SHYPKGS_PRIVATE_URL }}")
 
           echo "Building ${{ matrix.hostName }} for ${{ matrix.system }}..."
 
           # Build the NixOS system
-          nix build $OVERRIDE_ARGS \
+          nix build "${OVERRIDE_ARGS[@]}" \
             --accept-flake-config \
             --show-trace \
             ".#nixosConfigurations.${{ matrix.hostName }}.config.system.build.toplevel"
@@ -142,4 +142,19 @@ jobs:
           echo "Build completed successfully"
       - name: Build summary
         if: always()
-        run: "echo \"## Build Summary for ${{ matrix.hostName }}@${{ matrix.system }}\" >> $GITHUB_STEP_SUMMARY\necho \"\" >> $GITHUB_STEP_SUMMARY\necho \"- **Host**: ${{ matrix.hostName }}\" >> $GITHUB_STEP_SUMMARY\necho \"- **System**: ${{ matrix.system }}\" >> $GITHUB_STEP_SUMMARY  \necho \"- **Platform**: ${{ matrix.platform }}\" >> $GITHUB_STEP_SUMMARY\necho \"- **Status**: ${{ job.status }}\" >> $GITHUB_STEP_SUMMARY\necho \"\" >> $GITHUB_STEP_SUMMARY\n\nif [ \"${{ job.status }}\" = \"success\" ]; then\n  echo \"✅ Build and cache push completed successfully\" >> $GITHUB_STEP_SUMMARY\nelse\n  echo \"❌ Build or cache push failed\" >> $GITHUB_STEP_SUMMARY\nfi\n"
+        run: |
+          {
+            echo "## Build Summary for ${{ matrix.hostName }}@${{ matrix.system }}"
+            echo ""
+            echo "- **Host**: ${{ matrix.hostName }}"
+            echo "- **System**: ${{ matrix.system }}"
+            echo "- **Platform**: ${{ matrix.platform }}"
+            echo "- **Status**: ${{ job.status }}"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "${{ job.status }}" = "success" ]; then
+            echo "✅ Build and cache push completed successfully" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "❌ Build or cache push failed" >> "$GITHUB_STEP_SUMMARY"
+          fi
