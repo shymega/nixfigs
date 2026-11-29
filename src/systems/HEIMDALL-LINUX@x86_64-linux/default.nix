@@ -1,96 +1,91 @@
 # SPDX-FileCopyrightText: 2023-2026 Dom 'shymega' Rodriguez <shymega@shymega.org.uk>
 #
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 {
-  config,
   inputs,
   pkgs,
   lib,
+  config,
   ...
-}: let
-  zfs_arc_max = toString (8 * 1024 * 1024 * 1024);
-  zfs_arc_min = toString (8 * 1024 * 1024 * 1024 - 1);
-  myZfsCompatibleStockKernelPackages =
-    lib.filterAttrs (
-      name: kernelPackages:
-        (builtins.match "linux_[0-9]+_[0-9]+" name)
-        != null
-        && (builtins.tryEval kernelPackages).success
-        && (!kernelPackages.${pkgs.zfs.kernelModuleAttribute}.meta.broken)
-    )
-    pkgs.linuxKernel.packages;
-  latestStockKernelPackage = lib.last (
-    lib.sort (a: b: (lib.versionOlder a.kernel.version b.kernel.version)) (
-      builtins.attrValues myZfsCompatibleStockKernelPackages
-    )
-  );
-  myZfsCompatibleXanmodKernelPackages =
-    lib.filterAttrs (
-      name: kernelPackages:
-        (lib.hasInfix "_xanmod" name)
-        && (builtins.tryEval kernelPackages).success
-        && (!kernelPackages.${pkgs.zfs.kernelModuleAttribute}.meta.broken)
-    )
-    pkgs.linuxKernel.packages;
-  latestXanmodKernelPackage = lib.last (
-    lib.sort (a: b: (lib.versionOlder a.kernel.version b.kernel.version)) (
-      builtins.attrValues myZfsCompatibleXanmodKernelPackages
-    )
-  );
-in {
+}: {
   imports = with inputs; [
     ./hardware-configuration.nix
     ../../modules/nixos/alarm-clock.nix
+    ../../modules/nixos/brightness-reset.nix
     ../../modules/nixos/restic-backup.nix
     ../../modules/nixos/window-managers.nix
-    ucodenix.nixosModules.default
-    nur-xddxdd.nixosModules.setupOverlay
+    nix-amd-ai.nixosModules.default
     nur-xddxdd.nixosModules.nix-cache-attic
     nur-xddxdd.nixosModules.qemu-user-static-binfmt
+    nur-xddxdd.nixosModules.setupOverlay
+    ucodenix.nixosModules.default
+    breezy-desktop.nixosModules.default
   ];
 
-  users = {
-    mutableUsers = false;
-    users."root".password = "!"; # Lock account.
-    users."dzrodriguez" = {
-      isNormalUser = true;
-      description = "Dom RODRIGUEZ";
-      hashedPasswordFile = "/run/secrets/dzrodriguez_password"; # Use sops-nix for password management
-      linger = true;
-      subUidRanges = [
-        {
-          startUid = 100000;
-          count = 65536;
-        }
-      ];
-      subGidRanges = [
-        {
-          startGid = 100000;
-          count = 65536;
-        }
-      ];
-      extraGroups = [
-        "i2c"
-        "disk"
-        "input"
-        "kvm"
-        "plugdev"
-        "systemd-journal"
-        "wheel"
-      ];
-    };
+  services.breezy-desktop.enable = true;
+
+  nixfigs.brightness-reset.enable = true;
+
+  nixfigs.resticBackup = {
+    enable = false;
+    bucket = "shymega-backups";
+    excludeFile = "/home/dzrodriguez/.config/restic/exclude.txt";
+    paths = [
+      "/home/dzrodriguez"
+      "/home/dzrodriguez/Documents"
+      "/home/dzrodriguez/Multimedia"
+      "/home/dzrodriguez/projects"
+    ];
+  };
+
+  hardware.amd-npu = {
+    enable = true;
+    enableNPU = true;
+    enableFastFlowLM = true;
+    enableLemonade = true;
+    enableROCm = true;
+    enableVulkan = true;
+    enableImageGen = true;
+    lemonade.user = "dzrodriguez";
   };
 
   lantian.qemu-user-static-binfmt.enable = true;
+
+  nixfigs.alarm-clock = {
+    enable = true;
+    onCalendar = "*-*-* 07:30:00";
+    wakeOnly = true;
+    forceSpeakers = false;
+    blockBluetooth = false;
+    inhibitPowerAndLid = false;
+    bedtime = {
+      enable = true;
+      onCalendar = "*-*-* 01:30:00";
+    };
+  };
 
   networking = {
     hostName = "HEIMDALL-LINUX";
     hostId = "aa1cf1f3";
     usePredictableInterfaceNames = false;
   };
+  zramSwap.enable = true;
+  zramSwap.algorithm = "zstd";
   boot = {
+    crashDump = {
+      enable = true;
+      # Default 128M is too tight: current kernel (bzImage) is ~16M and the
+      # initrd is ~83M, leaving no room for kexec_file_load's placement/
+      # alignment overhead -- it was failing every boot with
+      # "kexec_file_load failed: Cannot assign requested address".
+      reservedMemory = "256M";
+    };
     binfmt = {
       emulatedSystems = [
+        "aarch64-linux"
+        "armv6l-linux"
+        "armv7l-linux"
+        "riscv64-linux"
         "wasm32-wasi"
         "wasm64-wasi"
       ];
@@ -117,7 +112,6 @@ in {
             allowDiscards = true;
           };
         };
-        # Add FIDO2 support.
       };
       systemd.services = {
         rollback = {
@@ -125,16 +119,11 @@ in {
           wantedBy = ["initrd.target"];
           after = ["zfs-import-ztank.service"];
           before = ["sysroot.mount"];
-          path = with pkgs; [zfs];
-          unitConfig.DefaultDependencies = "no";
+          path = [config.boot.zfs.package];
           serviceConfig.Type = "oneshot";
           script = ''
             zfs rollback -r ztank/crypt/nixos/linux/local/root@blank || true
           '';
-        };
-        create-needed-for-boot-dirs = {
-          after = pkgs.lib.mkForce ["zfs-import-ztank.service"];
-          wants = pkgs.lib.mkForce ["zfs-import-ztank.service"];
         };
       };
     };
@@ -143,59 +132,107 @@ in {
         "ztank"
         "zdata"
       ];
-      devNodes = "/dev/disk/by-uuid";
+      # `zfs_cachyos` only exists on the CachyOS kernel's `kernelPackages`;
+      # the `lts`/`lts-sway` specialisations below force `kernelPackages` to
+      # `linuxPackages_6_18`, which lacks it. `?` only checks for the
+      # attribute's existence without forcing it, so this stays safe to
+      # evaluate under any `kernelPackages`, falling back to `pkgs.zfs` there.
+      package =
+        config.boot.kernelPackages.zfs_cachyos or pkgs.zfs;
     };
 
-    kernelParams = [
-      "nohibernate"
-      "zfs.zfs_arc_max=${toString zfs_arc_max}"
-      "zfs.zfs_arc_min=${toString zfs_arc_min}"
-      "zfs.l2arc_write_boost=33554432"
-      "zfs.l2arc_write_max=16777216"
-      "microcode.amd_sha_check=off"
-    ];
+    kernelParams = let
+      # Let the ARC flex between the floor and the cap; pinning min to max prevents
+      # it shrinking when ROCm/NPU workloads and VMs need the memory.
+      # 64 GiB RAM - 16 GiB APU VRAM = 48 GiB usable; cap ARC at half.
+      zfs_arc_max = 24 * 1024 * 1024 * 1024;
+      zfs_arc_min = 4 * 1024 * 1024 * 1024;
+    in
+      lib.mkAfter [
+        "nohibernate"
+        "zfs.zfs_arc_max=${toString zfs_arc_max}"
+        "zfs.zfs_arc_min=${toString zfs_arc_min}"
+        "microcode.amd_sha_check=off"
+
+        # nixos-hardware's gpd.duo module sets this same connector with an
+        # explicit "2880x1800" mode, which has no refresh/timing given --
+        # the DRM cmdline parser CVT-generates one, and amdgpu rejects it
+        # against the panel's EDID on every resume ("[drm] User-defined
+        # mode not supported: ..."). mkAfter places this after that
+        # module's kernelParams, so this connector-matching entry parses
+        # last and overrides it: same orientation fix (panel is physically
+        # mounted upside down), without the rejected forced mode.
+        "video=eDP-1:panel_orientation=upside_down"
+
+        # Reserve pstore/ramoops backing memory in a genuine e820 gap
+        # (0xc7e180000-0xc7f1bffff, ~16MiB, unclaimed by System RAM or any
+        # device) so a future oops/panic survives a reboot into
+        # /sys/fs/pstore -> systemd-pstore.service. Re-verify this address
+        # is still a free gap in `dmesg | grep BIOS-e820` if RAM/BIOS changes.
+        "ramoops.mem_address=0xC7E180000"
+        "ramoops.mem_size=0x400000"
+        "ramoops.record_size=0x100000"
+        "ramoops.console_size=0x100000"
+        "ramoops.pmsg_size=0x100000"
+
+        "amdgpu.dcdebugmask=0x10"
+        "amdgpu.sg_display=0"
+
+        "pcie_aspm=off"
+      ];
     extraModprobeConfig = ''
       options kvm_amd nested=1
       options kvm ignore_msrs=1 report_ignored_msrs=0
+      options ec_sys write_support=1
     '';
-    kernelPackages = latestXanmodKernelPackage;
-    crashDump.enable = true;
-    extraModulePackages = [
-      config.boot.kernelPackages.${config.boot.zfs.package.kernelModuleAttribute}
-    ];
-
+    kernelModules = ["ec_sys"];
+    kernelPackages = pkgs.cachyosKernels.linuxPackages-cachyos-latest;
     kernel.sysctl = {
       "fs.inotify.max_user_watches" = "819200";
       "kernel.printk" = "3 3 3 3";
-      "kernel.core_pattern" = "/var/crash/core.%t.%p";
-      "kernel.panic" = "10";
-      "kernel.unknown_nmi_panic" = "1";
     };
 
     plymouth = {
       enable = true;
+      theme = "Win2K";
+      themePackages = with inputs;
+      with pkgs; [win2k-plymouth.packages.${pkgs.stdenv.hostPlatform.system}.default];
     };
 
-    lanzaboote = {
-      enable = false; # TODO: Reenable once `extraEntries` available upstream.
-      enrollKeys = false;
-      configurationLimit = 3;
-      pkiBundle = "/etc/secureboot";
-    };
     loader = {
-      systemd-boot = {
+      limine = {
         enable = true;
-        memtest86.enable = true;
-        netbootxyz.enable = true;
-        extraFiles = {
-          "efi/shell/shellx64.efi" = "${pkgs.edk2-uefi-shell}/shell.efi";
+        secureBoot.enable = true;
+        maxGenerations = 3;
+        extraConfig = ''
+          interface_rotation: 180
+        '';
+        additionalFiles = {
+          "efi/shell/shell.efi" = "${pkgs.edk2-uefi-shell}/shell.efi";
+          "efi/memtest86/memtest86.efi" = "${pkgs.memtest86-efi}/BOOTX64.efi";
         };
-        extraEntries = {
-          "shell.conf" = ''
-            title UEFI shell
-            efi /EFI/SHELL/SHELLX64.EFI
-          '';
-        };
+        extraEntries = ''
+          /+Alt OSes
+                          // Windows 11
+                          protocol: efi_boot_entry
+                          entry: Windows Boot Manager
+                          // Universal Blue Bazzite
+                          protocol: efi_boot_entry
+                          entry: Fedora
+                          // CachyOS
+                          protocol: efi_boot_entry
+                          entry: Linux Boot Manager
+
+                   /+Utilities
+                          //UEFI Shell
+                          protocol: efi
+                          comment: Make sure secure boot is disabled before using any EFI utilites! -- Access the UEFI shell for troubleshooting and development
+                          image_path: boot():/limine/efi/shell/shell.efi
+                          //Memtest86
+                          protocol: efi
+                          comment: Make sure secure boot is disabled before using any EFI utilites! -- Diagnose system memory issues and stress-test RAM modules
+                          image_path: boot():/limine/efi/memtest86/memtest86.efi
+        '';
       };
       efi = {
         canTouchEfiVariables = true;
@@ -206,12 +243,52 @@ in {
     };
   };
 
+  systemd = {
+    # Diagnostic for the blank-screen/power-cycle crashes: nothing was
+    # petting the SP5100 TCO hardware watchdog (RuntimeWatchdogUSec was 0),
+    # so a true kernel-level hang and an EC/firmware-initiated power cycle
+    # were indistinguishable -- both show up identically as a silent reset
+    # with an empty kernel ring buffer and an empty /sys/fs/pstore. Petting
+    # it every 30s (half the SP5100's 60s timeout) means a hang that reaches
+    # this far down will trip it instead. After the next crash, check
+    # `wdctl /dev/watchdog0`'s BOOT-STATUS column: CARDRESET set confirms a
+    # watchdog-triggered reset (kernel-level hang); still unset means the
+    # power cycle originates below the OS (EC/firmware), independent of this.
+    settings.Manager.RuntimeWatchdogSec = "30s";
+
+    shutdownRamfs = {
+      storePaths = ["${config.boot.zfs.package}/bin/zfs"];
+      contents."/etc/systemd/system-shutdown/zfs-rollback" = {
+        source = pkgs.writeShellScript "zfs-rollback-shutdown" ''
+          #!/bin/sh
+          ${config.boot.zfs.package}/bin/zfs rollback -r ztank/crypt/nixos/linux/local/root@blank || true
+        '';
+      };
+    };
+    services.power-thermal-snapshot = {
+      description = "Log sensor/power state for crash correlation";
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = "${pkgs.lm_sensors}/bin/sensors";
+      };
+    };
+    timers.power-thermal-snapshot = {
+      description = "Periodic power-thermal-snapshot logging";
+      wantedBy = ["timers.target"];
+      timerConfig = {
+        OnBootSec = "30s";
+        OnUnitActiveSec = "30s";
+        AccuracySec = "5s";
+      };
+    };
+  };
+
   powerManagement = {
     enable = true;
-    cpuFreqGovernor = "powersave";
   };
 
   hardware = {
+    amdgpu.initrd.enable = true;
     gpd.duo = {
       audioEnhancement.enable = true;
     };
@@ -219,43 +296,30 @@ in {
       enable = true;
       enable32Bit = true;
       extraPackages = with pkgs; [
-        amdvlk
         # VA-API and VDPAU
-        vaapiVdpau
+        libva-vdpau-driver
 
         # AMD ROCm OpenCL runtime
         rocmPackages.clr
         rocmPackages.clr.icd
       ];
-      extraPackages32 = with pkgs; [driversi686Linux.amdvlk];
-    };
-    amdgpu = {
-      initrd.enable = true;
-      amdvlk = {
-        enable = true;
-        support32Bit.enable = true;
-      };
-      opencl.enable = true;
     };
     i2c.enable = false;
     sensor.iio = {
       enable = false;
     };
-    cpu.amd.ryzen-smu.enable = true;
   };
 
   services = {
-    ucodenix = {
-      enable = true;
-      cpuModelId = "00B20F40";
-    };
     fwupd.enable = true;
+    # nixos-hardware's common/pc/laptop enables TLP whenever power-profiles-daemon
+    # is off, and TLP's stock defaults kill turbo on battery and runtime-park the
+    # NVMe. Disable it explicitly so it can never conflict with PPD.
+    tlp.enable = pkgs.lib.mkForce false;
+    # thermald drives Intel's DPTF; there's no such thing on this AMD APU, so it
+    # would just be a dead service. Keep it off explicitly.
+    thermald.enable = false;
     hardware.bolt.enable = true;
-    handheld-daemon = {
-      enable = false;
-      package = pkgs.handheld-daemon;
-      user = "dzrodriguez";
-    };
     zfs = {
       trim = {
         enable = true;
@@ -269,95 +333,107 @@ in {
     };
     xserver = {
       enable = true;
-      videoDrivers = ["amdgpu"];
+      videoDrivers = ["amdgpu" "displaylink"];
     };
-    ollama = {
-      enable = true;
-      package = pkgs.ollama;
-      acceleration = "rocm";
-      models = "/var/lib/ollama";
-      environmentVariables = {
-        HSA_OVERRIDE_GFX_VERSION = "10.3.0"; # 890M-like.
-      };
-    };
-    fstrim.enable = true;
+    fstrim.enable = false;
     smartd = {
       enable = true;
       autodetect = true;
     };
-    input-remapper.enable = false;
-    thermald.enable = true;
+    power-profiles-daemon.enable = true;
     udev = {
-      packages = with pkgs; [gnome-settings-daemon];
       extraRules = ''
-        SUBSYSTEM=="power_supply", KERNEL=="ACAD", ATTR{online}=="0", RUN+="${pkgs.lib.getExe' pkgs.systemd "systemctl"} --no-block start battery.target"
-        SUBSYSTEM=="power_supply", KERNEL=="ACAD", ATTR{online}=="1", RUN+="${pkgs.lib.getExe' pkgs.systemd "systemctl"} --no-block start ac.target"
+        SUBSYSTEM=="power_supply", KERNEL=="AC", ATTR{online}=="0", RUN+="${pkgs.lib.getExe' pkgs.systemd "systemctl"} --no-block start battery.target"
+        SUBSYSTEM=="power_supply", KERNEL=="AC", ATTR{online}=="1", RUN+="${pkgs.lib.getExe' pkgs.systemd "systemctl"} --no-block start ac.target"
 
-        # workstation - keyboard & mouse suspension.
-        ACTION=="add|change", SUBSYSTEM=="usb", ATTRS{idVendor}=="05ac", ATTRS{idProduct}=="024f", ATTR{power/autosuspend}:="-1" # Keychron C2.
-        ACTION=="add|change", SUBSYSTEM=="usb", ATTRS{idVendor}=="1bcf", ATTRS{idProduct}=="0005", ATTR{power/autosuspend}:="-1" # Optical mouse (generic)
-        ACTION=="add|change", SUBSYSTEM=="usb", ATTRS{idVendor}=="3434", ATTRS{idProduct}=="01e0", ATTR{power/autosuspend}:="-1" # Keychron Q11.
-        ACTION=="add|change", SUBSYSTEM=="usb", ATTRS{idVendor}=="5043", ATTRS{idProduct}=="5c46", ATTR{power/autosuspend}:="-1" # Ploopy.
+        # Office mouse/keyboard
+        ACTION=="add|change", SUBSYSTEM=="usb", ATTRS{idVendor}=="045e", ATTRS{idProduct}=="00cb", ATTR{power/autosuspend}="-1"
+        ACTION=="add|change", SUBSYSTEM=="usb", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c31c", ATTR{power/autosuspend}="-1"
 
-        # Workstation - Thinkpad Dock.
-        SUBSYSTEM=="usb", ACTION=="add|change", ATTR{idVendor}=="17ef", ATTR{idProduct}=="30b4", SYMLINK+="docked", SYMLINK+="docked", TAG+="systemd"
+        # Thinkpad dock (WFH)
+        SUBSYSTEM=="usb", ACTION=="add|change", ATTR{idVendor}=="17ef", ATTR{idProduct}=="30b4", SYMLINK+="docked", TAG+="systemd"
 
-        # KVM input - active.
-        SUBSYSTEM=="usb", ACTION=="add|change|remove", ATTR{idVendor}=="13ba", ATTR{idProduct}=="0018",  SYMLINK+="currkvm", TAG+="systemd"
-
-        # My personal iPhone 13.
-        SUBSYSTEM=="net", ACTION=="add|change", DRIVERS=="?*", ENV{ID_MODEL_ID}=="12a8", KERNEL=="eth*", NAME="iphone0"
-
-        # my personal OP6T.
-        SUBSYSTEM=="net", ACTION=="add|change", DRIVERS=="?*", ENV{ID_MODEL_ID}=="9024", KERNEL=="usb*", NAME="android0"
-
-        # Thinkpad docking station ethernet. FIXME.
-        SUBSYSTEM=="net", ACTION=="add|change", DRIVERS=="?*", ENV{ID_MODEL_ID}=="8153", KERNEL=="eth*", NAME="docketh0"
-
-        # FIXME: experimental wm2 i2c fixes.
-        SUBSYSTEM=="i2c", KERNEL=="i2c-gxtp7385:00", ATTR{power/wakeup}="disabled"
+        # Thinkpad dock (office)
+        SUBSYSTEM=="usb", ACTION=="add|change", ATTR{idVendor}=="17ef", ATTR{idProduct}=="30a9", SYMLINK+="docked", TAG+="systemd"
       '';
     };
     logind = {
-      lidSwitchExternalPower = "ignore";
-      lidSwitchDocked = "ignore";
-      extraConfig = ''
-        LidSwitchIgnoreInhibited=no
-      '';
-    };
-  };
-
-  programs.steam = {
-    enable = false;
-    gamescopeSession.enable = true;
-    package = pkgs.steam.override {
-      extraPkgs = pkgs:
-        with pkgs; [
-          steamtinkerlaunch
-        ];
-    };
-    remotePlay.openFirewall = true;
-    dedicatedServer.openFirewall = true;
-    localNetworkGameTransfers.openFirewall = true;
-  };
-
-  system.stateVersion = "26.05";
-
-  specialisation = {
-    stock-latest-nixpkgs-kernel.configuration = {
-      system.nixos.tags = ["stock-kernel"];
-      boot.kernelPackages = lib.mkForce latestStockKernelPackage;
-    };
-    xanmod-latest-nixpkgs-kernel-no-patch.configuration = {
-      system.nixos.tags = ["xanmod-latest-nixpkgs-kernel-no-patch"];
-      boot.kernelPatches = lib.mkForce [];
-      boot.kernelPackages = lib.mkForce latestXanmodKernelPackage;
+      settings.Login = {
+        HandleLidSwitchDocked = "ignore";
+        HandleLidSwitchExternalPower = "ignore";
+        LidSwitchDocked = "ignore";
+        LidSwitchExternalPower = "ignore";
+        LidSwitchIgnoreInhibited = "no";
+      };
     };
   };
 
   environment.systemPackages = with pkgs; [
-    (writeShellScriptBin "reset-gpu" ''
-      cat /sys/kernel/debug/dri/1/amdgpu_gpu_recover
+    dmidecode
+    (writeShellScriptBin "heimdall-system-report" ''
+      set -euo pipefail
+      out="$HOME/heimdall-system-report.txt"
+      {
+        echo "=== HEIMDALL-LINUX system report ($(${lib.getExe' coreutils "date"} -u +%Y-%m-%dT%H:%M:%SZ)) ==="
+        echo
+        echo "--- Kernel ---"
+        ${lib.getExe' coreutils "uname"} -a
+        echo
+        echo "--- BIOS/EC ---"
+        sudo ${lib.getExe' dmidecode "dmidecode"} -s bios-vendor
+        sudo ${lib.getExe' dmidecode "dmidecode"} -s bios-version
+        sudo ${lib.getExe' dmidecode "dmidecode"} -s bios-release-date
+        echo
+        echo "--- System ---"
+        sudo ${lib.getExe' dmidecode "dmidecode"} -s system-product-name
+        sudo ${lib.getExe' dmidecode "dmidecode"} -s system-serial-number
+        echo
+        echo "--- amdgpu driver ---"
+        ${lib.getExe' kmod "modinfo"} amdgpu | grep -E "^version|^srcversion" || true
+      } >"$out"
+      echo "Wrote $out"
     '')
   ];
+
+  system.stateVersion = "26.05";
+
+  programs.steam = {
+    enable = true;
+    package = pkgs.steam.override {
+      extraEnv = {
+        AMD_VULKAN_ICD = "RADV";
+        GAMEMODERUN = "1";
+        MANGOHUD = "1";
+        MANGOHUD_CONFIG = "read_cfg,no_display";
+        MESA_GLSL_CACHE_MAX_SIZE = "16G";
+        MESA_SHADER_CACHE_MAX_SIZE = "16G";
+        PROTON_ADD_CONFIG = "fsr4rdna3";
+        PROTON_LOCAL_SHADER_CACHE = "1";
+        VKD3D_CONFIG = "dxr,dxr11";
+        WINEDLLOVERRIDES = "dinput8,dxgi,dsound=n,b";
+        WINE_VK_VULKAN_ONLY = "1";
+      };
+      extraPkgs = pkgs':
+        with pkgs'.python3Packages;
+          [
+            tkinter
+            virtualenv
+          ]
+          ++ (with pkgs'; [
+            python3
+          ]);
+    };
+    remotePlay.openFirewall = true;
+    dedicatedServer.openFirewall = true;
+  };
+
+  services.ucodenix = {
+    enable = true;
+    cpuModelId = "00B20F40";
+  };
+
+  # Keep off: this module drives ryzenadj, which doesn't correctly support the
+  # AI 9 HX 370's PM table -- writes can land at the wrong offset and corrupt
+  # unrelated SMU state on this exact chip.
+  hardware.gpd.ppt.enable = lib.mkForce false;
 }
