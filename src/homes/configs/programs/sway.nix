@@ -1,13 +1,17 @@
+# SPDX-FileCopyrightText: 2023-2026 Dom 'shymega' Rodriguez <shymega@shymega.org.uk>
+#
+# SPDX-License-Identifier: GPL-3.0-only
 {
   pkgs,
   config,
   lib,
   ...
 } @ args: let
-  windowManager = args.osConfig.nixfigs.graphical.windowManagers.selectedWindowManager or "hyprland";
+  needsNoAtomicDrm = args.osConfig.nixfigs.graphical.needsNoAtomicDrm or false;
   lockScripts = import ./session-lock.nix {inherit pkgs;};
   lockPrep = lib.getExe lockScripts.lockPrep;
   unlockResume = lib.getExe lockScripts.unlockResume;
+  wasScheduledWake = lib.getExe lockScripts.wasScheduledWake;
   swaync-client = "${pkgs.swaynotificationcenter}/bin/swaync-client";
   swaymsg = lib.getExe' pkgs.sway "swaymsg";
 in {
@@ -36,7 +40,7 @@ in {
       ]) (lib.range 1 10)
     );
   in {
-    enable = windowManager == "sway";
+    enable = true;
     config = {
       inherit modifier terminal menu;
       bars = [];
@@ -131,17 +135,29 @@ in {
       bindsym --locked XF86AudioPlay exec playerctl play-pause
       bindsym --release Mod4+Escape exec --no-startup-id wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1
     '';
+    extraSessionCommands = lib.optionalString needsNoAtomicDrm ''
+      export WLR_DRM_NO_ATOMIC=1
+    '';
   };
 
   services.swayidle = let
     swaylock = lib.getExe pkgs.swaylock;
+    # Guard against stacking a second swaylock on top of an already-locked
+    # session (e.g. $mod+l pressed after the idle timeout already locked it).
+    lockCmd = lib.getExe (pkgs.writeShellScriptBin "swaylock-cmd" ''
+      set -euo pipefail
+      pidof swaylock || exec ${swaylock} -f -c 000000
+    '');
   in {
     enable = config.wayland.windowManager.sway.enable;
     systemdTargets = ["sway-session.target"];
     timeouts = [
       {
+        # Go through logind (like $mod+l) instead of calling swaylock
+        # directly, so the `lock` event below runs consistently for both
+        # manual and idle-triggered locks (session prep, DND, DPMS off).
         timeout = 300;
-        command = "${swaylock} -f -c 000000";
+        command = "loginctl lock-session";
       }
       {
         timeout = 302;
@@ -150,10 +166,17 @@ in {
       }
     ];
     events = {
-      "before-sleep" = "${lockPrep} && ${swaync-client} -dn && ${swaylock} -f -c 000000 && sleep 2s && ${swaymsg} \"output * power off\"";
-      lock = "${lockPrep} && ${swaync-client} -dn && ${swaylock} -f -c 000000 && sleep 2s && ${swaymsg} \"output * power off\"";
-      "after-resume" = "${unlockResume} && ${swaync-client} -df && ${swaymsg} \"output * power on\"";
-      unlock = "${unlockResume} && ${swaync-client} -df && ${swaymsg} \"output * power on\"";
+      # `|| true` after swaync-client: swaync isn't guaranteed to be up (or
+      # installed) on every session, and a failed DND toggle shouldn't abort
+      # the rest of the lock/unlock chain.
+      "before-sleep" = "${lockPrep} && (${swaync-client} -dn || true) && ${lockCmd} && sleep 2s && ${swaymsg} \"output * power off\"";
+      lock = "${lockPrep} && (${swaync-client} -dn || true) && ${lockCmd} && sleep 2s && ${swaymsg} \"output * power off\"";
+      # Skip powering outputs back on when the machine was woken by an
+      # unattended RTC timer (see `wasScheduledWake`) -- nobody is there to
+      # look at them, so turning them on just leaves the display lit until
+      # the next idle cycle catches up.
+      "after-resume" = "${unlockResume} && (${swaync-client} -df || true) && (${wasScheduledWake} || ${swaymsg} \"output * power on\")";
+      unlock = "${unlockResume} && (${swaync-client} -df || true) && ${swaymsg} \"output * power on\"";
     };
   };
 
@@ -162,5 +185,9 @@ in {
     wl-clipboard
     clipman
     wl-mirror
+    (writeShellScriptBin "recover-sway" ''
+      set -euo pipefail
+      exec ${lib.getExe swaylock}
+    '')
   ]);
 }

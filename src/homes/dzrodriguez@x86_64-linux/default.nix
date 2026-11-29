@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2023-2026 Dom 'shymega' Rodriguez <shymega@shymega.org.uk>
 #
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 {
   lib,
   inputs,
@@ -10,7 +10,6 @@
 }: {
   imports = with inputs;
     [
-      op-password-shell-plugins.hmModules.default
       shypkgs-public.hmModules.${hostPlatform}.dwl
       nix-flatpak.homeManagerModules.nix-flatpak
       shyemacs-cfg.homeModules.emacs
@@ -22,11 +21,14 @@
       ../../modules/home/hypr/hyprland
       ../../modules/home/hypr/hyprlock
       ../../modules/home/hypr/hyprpaper
+      ../../modules/home/kanshi
       ../../modules/home/swaync
       ../../modules/home/waybar
       ../../modules/home/win2k
       ../../modules/home/wpaperd
     ];
+
+  nixfigs.kanshi.enable = true;
 
   home = {
     homeDirectory = lib.mkForce "${lib.getHomeDirectory username}";
