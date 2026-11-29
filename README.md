@@ -1,6 +1,12 @@
+<!--
+SPDX-FileCopyrightText: 2023-2026 Dom 'shymega' Rodriguez <shymega@shymega.org.uk>
+
+SPDX-License-Identifier: GPL-3.0-only
+-->
+
 # Nixfigs - Dom's NixOS Configuration
 
-This repository contains Dom Rodriguez's personal NixOS configuration flake, managing multiple systems across different architectures and use cases.
+This repository contains Dom Rodriguez's personal NixOS configuration flake, managing multiple systems across different architectures and use cases. It consolidates the previously split nixfigs helper, package, module, home, host, and config repositories into one monolithic flake.
 
 ## Overview
 
@@ -48,6 +54,7 @@ nix run .#deploy
 
 ```
 ├── flake.nix                   # Main flake configuration
+├── config/doom-emacs/          # Vendored Doom Emacs user config
 ├── hosts/                      # Host-specific configurations
 │   ├── declarations/           # Host declarations
 │   ├── nixos/                  # NixOS host definitions
