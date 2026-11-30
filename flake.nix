@@ -311,7 +311,7 @@
       inputs.sops-nix.follows = "sops-nix";
     };
     nixfigs-networks = {
-      url = "github:shymega/nixfigs-networks";
+      url = "github:shymega/nixfigs-networks?ref=network-env-secrets";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nixfigs-virtual-private = {

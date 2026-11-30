@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 #
 {
+  lib,
   libx,
   self,
   config,
@@ -11,7 +12,22 @@
   ...
 }: let
   inherit (libx) isNixOS;
-  inherit (pkgs.lib) optionals hasSuffix;
+  inherit (pkgs.lib) hasSuffix;
+  isWork = lib.checkRoles ["work"] config;
+  hasNetworkSecrets = config.sops.secrets ? network_manager_env;
+  profiles =
+    if hasNetworkSecrets
+    then
+      inputs.nixfigs-networks.networks.all
+      // (
+        if isWork
+        then inputs.nixfigs-networks.networks.work
+        else {}
+      )
+    else {};
+  environmentFiles =
+    lib.optionals hasNetworkSecrets [config.sops.secrets.network_manager_env.path]
+    ++ lib.optionals isWork [config.sops.secrets.network_manager_work_env.path];
 in {
   networking.networkmanager = {
     dns = "systemd-resolved";
@@ -19,15 +35,15 @@ in {
       "iphone0"
       "android0"
     ];
-    ensureProfiles.profiles =
-      inputs.nixfigs-networks.networks.all
-      // inputs.nixfigs-networks.networks.work;
+    ensureProfiles = {
+      inherit profiles environmentFiles;
+    };
     wifi.macAddress = "stable-ssid";
     wifi.scanRandMacAddress = true;
     ethernet.macAddress = "stable";
     wifi.powersave = true;
     enable = true;
-    dispatcherScripts = optionals (isNixOS && hasSuffix "-LINUX" config.networking.hostName) [
+    dispatcherScripts = lib.optionals (isNixOS && hasSuffix "-LINUX" config.networking.hostName) [
       {
         source = "${self}/static/nixos/rootfs/etc/NetworkManager/dispatcher.d/05-wireless-toggle";
         type = "basic";
