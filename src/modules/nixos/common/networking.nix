@@ -17,13 +17,7 @@
   hasNetworkSecrets = config.sops.secrets ? network_manager_env;
   profiles =
     if hasNetworkSecrets
-    then
-      inputs.nixfigs-networks.networks.all
-      // (
-        if isWork
-        then inputs.nixfigs-networks.networks.work
-        else {}
-      )
+    then inputs.nixfigs-networks.networks.all
     else {};
   environmentFiles =
     lib.optionals hasNetworkSecrets [config.sops.secrets.network_manager_env.path]
