@@ -188,10 +188,28 @@
       inputs.nixfigs-helpers.follows = "nixfigs-helpers";
       inputs.shypkgs-public.follows = "shypkgs-public";
     };
+    nixfigs-networks = {
+      url = "github:shymega/nixfigs-networks";
+      inputs.nixfigs-helpers.follows = "nixfigs-helpers";
+      inputs.nixfigs-pkgs.follows = "nixfigs-pkgs";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    nixfigs-common = {
+      url = "github:shymega/nixfigs-common";
+      inputs.nixfigs-helpers.follows = "nixfigs-helpers";
+      inputs.nixfigs-pkgs.follows = "nixfigs-pkgs";
+      inputs.nixfigs-networks.follows = "nixfigs-networks";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs-master.follows = "nixpkgs-master";
+      inputs.nixpkgs-shymega.follows = "nixpkgs-shymega";
+      inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
+    };
     nixfigs-private = {
       url = "github:shymega/nixfigs-private";
       inputs.deploy-rs.follows = "deploy-rs";
+      inputs.nixfigs-common.follows = "nixfigs-common";
       inputs.nixfigs-helpers.follows = "nixfigs-helpers";
+      inputs.nixfigs-networks.follows = "nixfigs-networks";
       inputs.nixfigs-pkgs.follows = "nixfigs-pkgs";
       inputs.nixfigs-roles.follows = "nixfigs-roles";
       inputs.nixfigs-secrets.follows = "nixfigs-secrets";
@@ -205,7 +223,9 @@
     nixfigs-public = {
       url = "github:shymega/nixfigs-public";
       inputs.deploy-rs.follows = "deploy-rs";
+      inputs.nixfigs-common.follows = "nixfigs-common";
       inputs.nixfigs-helpers.follows = "nixfigs-helpers";
+      inputs.nixfigs-networks.follows = "nixfigs-networks";
       inputs.nixfigs-pkgs.follows = "nixfigs-pkgs";
       inputs.nixfigs-roles.follows = "nixfigs-roles";
       inputs.nixfigs-secrets.follows = "nixfigs-secrets";
@@ -217,6 +237,7 @@
     };
     nixfigs-homes = {
       url = "github:shymega/nixfigs-homes";
+      inputs.nixfigs-common.follows = "nixfigs-common";
       inputs.nixfigs-helpers.follows = "nixfigs-helpers";
       inputs.nixfigs-pkgs.follows = "nixfigs-pkgs";
       inputs.nixfigs-roles.follows = "nixfigs-roles";
