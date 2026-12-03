@@ -156,10 +156,10 @@
       nixosConfigs;
   };
   inputs = {
-    nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/*";
-    nixpkgs-unstable.url = "github:NixOS/nixpkgs?ref=nixpkgs-unstable";
-    nixpkgs-master.url = "github:NixOS/nixpkgs?ref=master";
-    nixpkgs-shymega.url = "github:shymega/nixpkgs?ref=shymega/staging";
+    nixpkgs.follows = "nixfigs-pkgs/nixpkgs";
+    nixpkgs-unstable.follows = "nixfigs-pkgs/nixpkgs-unstable";
+    nixpkgs-master.follows = "nixfigs-pkgs/nixpkgs-master";
+    nixpkgs-shymega.follows = "nixfigs-pkgs/nixpkgs-shymega";
 
     nixfigs-helpers = {
       url = "github:shymega/nixfigs-helpers";
@@ -183,9 +183,6 @@
     nixfigs-pkgs = {
       url = "github:shymega/nixfigs-pkgs";
       inputs.nixfigs-helpers.follows = "nixfigs-helpers";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.nixpkgs-shymega.follows = "nixpkgs-shymega";
-      inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
       inputs.shypkgs-public.follows = "shypkgs-public";
     };
     nixfigs-private = {
