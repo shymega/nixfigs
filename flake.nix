@@ -168,16 +168,19 @@
     nixfigs-roles = {
       url = "github:shymega/nixfigs-roles";
       inputs.nixfigs-helpers.follows = "nixfigs-helpers";
+      inputs.nixfigs-pkgs.follows = "nixfigs-pkgs";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nixfigs-secrets = {
       url = "github:shymega/nixfigs-secrets";
       inputs.nixfigs-helpers.follows = "nixfigs-helpers";
+      inputs.nixfigs-pkgs.follows = "nixfigs-pkgs";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nixfigs-devenvs = {
       url = "github:shymega/nixfigs-devenvs";
       inputs.nixfigs-helpers.follows = "nixfigs-helpers";
+      inputs.nixfigs-pkgs.follows = "nixfigs-pkgs";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nixfigs-pkgs = {
