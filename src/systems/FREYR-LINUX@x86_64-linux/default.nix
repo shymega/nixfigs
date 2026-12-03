@@ -250,7 +250,6 @@ in {
     i2c.enable = true;
     sensor.iio = {
       enable = true;
-      bmi260.enable = true;
     };
   };
 
