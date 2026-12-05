@@ -32,7 +32,7 @@
 
   home = {
     homeDirectory = lib.mkForce "${lib.getHomeDirectory username}";
-    stateVersion = "26.05";
+    stateVersion = "26.11";
     inherit username;
   };
 

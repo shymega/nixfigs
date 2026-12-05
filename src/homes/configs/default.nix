@@ -73,7 +73,7 @@ in {
   home = {
     inherit username homeDirectory;
     enableNixpkgsReleaseCheck = true;
-    stateVersion = "26.05";
+    stateVersion = "26.11";
     sessionVariables =
       {
         OLLAMA_HOST = "mjolnir-linux.laperm-anoles.ts.net:11434";
