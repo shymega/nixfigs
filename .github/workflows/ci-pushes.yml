@@ -4,7 +4,7 @@
 name: Pushes CI Workflow
 on:
   push:
-    branches: [main, refactor/mk-v]
+    branches: [main]
   workflow_dispatch:
 concurrency:
   group: gh-ref-${{ github.ref }}
