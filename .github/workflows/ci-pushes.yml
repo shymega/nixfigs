@@ -4,12 +4,6 @@
 
 name: Pushes CI Workflow
 on:
-  push:
-    branches: [main, refactor/snowfall]
-    paths:
-      - flake.lock
-      - flake.nix
-      - nix/**
   workflow_dispatch:
 concurrency:
   group: gh-ref-${{ github.ref }}
