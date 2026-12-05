@@ -7,7 +7,6 @@
 name: "Flake workflow"
 on:
   workflow_dispatch:
-  push:
   pull_request:
   workflow_call:
 
