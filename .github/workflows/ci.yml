@@ -6,7 +6,6 @@ name: "Flake workflow"
 
 on:
   workflow_dispatch:
-  push:
   pull_request:
   schedule:
     - cron: "0 0 * * 6"
