@@ -8,7 +8,6 @@ name: "Flake workflow"
 on:
   workflow_dispatch:
   workflow_call:
-  push:
   pull_request:
 # Ensures that only one deploy task per branch/environment will run at a time.
 concurrency:
