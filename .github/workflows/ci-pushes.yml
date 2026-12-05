@@ -3,8 +3,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 name: Pushes CI Workflow
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 concurrency:
   group: gh-ref-${{ github.ref }}
