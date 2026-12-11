@@ -327,7 +327,7 @@
 
     # M365 Authentication
     himmelblau = {
-      url = "github:himmelblau-idm/himmelblau?ref=4.0.8";
+      url = "github:himmelblau-idm/himmelblau?ref=4.0.9";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
