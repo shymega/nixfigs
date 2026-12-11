@@ -362,7 +362,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     waybar = {
-      url = "github:Alexays/Waybar?rev=16843896794a9c595139318420f81f40e84f8c78";
+      url = "github:Alexays/Waybar?rev=5be86bc23f09cb9ae8d73cff5c56aa50c669e1cc";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
