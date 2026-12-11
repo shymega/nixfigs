@@ -170,7 +170,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     the-nix-way = {
-      url = "github:the-nix-way/dev-templates/20da07f93d32b954bf8f8a772c4648bee178bbfa";
+      url = "github:the-nix-way/dev-templates/e3092a09d610a1fe5777478ed8c770565e77f7b0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nix-alien = {
