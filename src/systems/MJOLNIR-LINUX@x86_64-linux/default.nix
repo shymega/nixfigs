@@ -156,11 +156,6 @@
           "efi/memtest86/memtest86.efi" = "${pkgs.memtest86-efi}/BOOTX64.efi";
         };
         extraEntries = ''
-          /+Alt OSes
-                          // Windows 11
-                          protocol: efi_boot_entry
-                          entry: Windows Boot Manager
-
                    /+Utilities
                           //UEFI Shell
                           protocol: efi

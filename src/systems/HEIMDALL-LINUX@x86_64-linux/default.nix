@@ -214,14 +214,11 @@
         extraEntries = ''
           /+Alt OSes
                           // Windows 11
-                          protocol: efi_boot_entry
-                          entry: Windows Boot Manager
-                          // Universal Blue Bazzite
-                          protocol: efi_boot_entry
-                          entry: Fedora
+                          protocol: efi
+                          path: boot():/EFI/Microsoft/Boot/bootmgfw.efi
                           // CachyOS
-                          protocol: efi_boot_entry
-                          entry: Linux Boot Manager
+                          protocol: efi
+                          path: boot():/EFI/systemd/systemd-bootx64.efi
 
                    /+Utilities
                           //UEFI Shell
