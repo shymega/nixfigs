@@ -57,11 +57,11 @@
                  //UEFI Shell
                  protocol: efi
                  comment: Make sure secure boot is disabled before using any EFI utilites! -- Access the UEFI shell for troubleshooting and development
-                 image_path: boot():/limine/efi/shell/shell.efi
+                 path: boot():/efi/shell/shell.efi
                  //Memtest86
                  protocol: efi
                  comment: Make sure secure boot is disabled before using any EFI utilites! -- Diagnose system memory issues and stress-test RAM modules
-                 image_path: boot():/limine/efi/memtest86/memtest86.efi
+                 path: boot():/efi/memtest86/memtest86.efi
         '';
       };
       efi = {
