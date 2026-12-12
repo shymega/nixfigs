@@ -5532,16 +5532,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1795130465,
-        "narHash": "sha256-gs4ARjGri2i6mAfyKuQLDmXndRrdrbV+4bCmtGd/QS0=",
+        "lastModified": 1796746749,
+        "narHash": "sha256-4+tET2DESgDRZL21QT1/uF9RQe4N9VQaB2UUoMRPRVg=",
         "owner": "himmelblau-idm",
         "repo": "himmelblau",
-        "rev": "ed5044433e2b3bcb704174d3957cb713bf2d039f",
+        "rev": "aee89a7c627082bdf3a29ecdf3258fef46d6d430",
         "type": "github"
       },
       "original": {
         "owner": "himmelblau-idm",
-        "ref": "4.0.9",
+        "ref": "4.0.11",
         "repo": "himmelblau",
         "type": "github"
       }
