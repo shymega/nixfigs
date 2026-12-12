@@ -50,8 +50,8 @@
         extraEntries = ''
           /+Alt OSes
           // Universal Blue Aurora
-          protocol: efi_boot_entry
-          entry: Fedora Silverblue
+          protocol: efi
+          path: boot():/EFI/fedora/shimx64.efi
 
           /+Utilities
                  //UEFI Shell
