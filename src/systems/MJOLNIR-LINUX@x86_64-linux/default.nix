@@ -156,15 +156,15 @@
           "efi/memtest86/memtest86.efi" = "${pkgs.memtest86-efi}/BOOTX64.efi";
         };
         extraEntries = ''
-                   /+Utilities
-                          //UEFI Shell
-                          protocol: efi
-                          comment: Make sure secure boot is disabled before using any EFI utilites! -- Access the UEFI shell for troubleshooting and development
-                          path: boot():/efi/shell/shell.efi
-                          //Memtest86
-                          protocol: efi
-                          comment: Make sure secure boot is disabled before using any EFI utilites! -- Diagnose system memory issues and stress-test RAM modules
-                          path: boot():/efi/memtest86/memtest86.efi
+          /+Utilities
+                 //UEFI Shell
+                 protocol: efi
+                 comment: Make sure secure boot is disabled before using any EFI utilites! -- Access the UEFI shell for troubleshooting and development
+                 path: boot():/efi/shell/shell.efi
+                 //Memtest86
+                 protocol: efi
+                 comment: Make sure secure boot is disabled before using any EFI utilites! -- Diagnose system memory issues and stress-test RAM modules
+                 path: boot():/efi/memtest86/memtest86.efi
         '';
       };
       efi = {
