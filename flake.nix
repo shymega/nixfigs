@@ -116,7 +116,10 @@
     nixpkgs-shymega.url = "github:shymega/nixpkgs?ref=shymega/staging";
 
     # NixOS modules and hardware
-    hardware.url = "github:NixOS/nixos-hardware?ref=refs/pull/2058/merge";
+    hardware = {
+      url = "github:NixOS/nixos-hardware?ref=refs/pull/2058/merge";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     impermanence = {
       url = "github:nix-community/impermanence";
 
@@ -210,6 +213,7 @@
     };
     base16-schemes = {
       url = "github:SenchoPens/base16.nix";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
 
     # Desktop environment
