@@ -163,6 +163,7 @@
 
     nixfigs-helpers = {
       url = "github:shymega/nixfigs-helpers";
+      inputs.nixfigs-pkgs.follows = "nixfigs-pkgs";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nixfigs-roles = {
@@ -261,11 +262,13 @@
     home-manager.follows = "nixfigs-homes/home-manager";
     shypkgs-private = {
       url = "github:shymega/shypkgs-private";
+      inputs.nixfigs-pkgs.follows = "nixfigs-pkgs";
       inputs.nixfigs-helpers.follows = "nixfigs-helpers";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     shypkgs-public = {
       url = "github:shymega/shypkgs-public";
+      inputs.nixfigs-pkgs.follows = "nixfigs-pkgs";
       inputs.nixfigs-helpers.follows = "nixfigs-helpers";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.nixpkgs-master.follows = "nixpkgs-master";
