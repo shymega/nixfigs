@@ -7,7 +7,9 @@
   config,
   inputs,
   ...
-}: {
+}: let
+  isWorkstation = host: lib.hasSuffix "-NIX" host || lib.hasSuffix "-LINUX" host;
+in {
   imports = [inputs.impermanence.nixosModules.impermanence];
 
   environment.persistence."/persist" = {
@@ -20,14 +22,14 @@
         "/root"
         "/usr/local"
       ]
-      ++ lib.optionals (lib.hasSuffix "-LINUX" config.networking.hostName) [
+      ++ lib.optionals (isWorkstation config.networking.hostName) [
         "/var/spool/atjobs"
         "/var/spool/atspool"
         "/var/spool/leafnode"
         "/var/spool/mail"
       ]
       ++ lib.optionals
-      (config.networking.hostName == "HEIMDALL-LINUX" || config.networking.hostName == "MJOLNIR-LINUX")
+      (config.networking.hostName == "SENTINEL-NIX" || config.networking.hostName == "BFG9k-NIX")
       [
         "/var/lib/AccountsService"
         "/var/lib/NetworkManager"

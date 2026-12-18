@@ -10,9 +10,9 @@
 }: let
   isTargetHost =
     config.networking.hostName
-    == "HEIMDALL-LINUX"
-    || config.networking.hostName == "FREYR-LINUX"
-    || config.networking.hostName == "MJOLNIR-LINUX";
+    == "SENTINEL-NIX"
+    || config.networking.hostName == "PRAETOR-NIX"
+    || config.networking.hostName == "BFG9k-NIX";
 
   hasNvidia = lib.elem "nvidia" config.services.xserver.videoDrivers;
 

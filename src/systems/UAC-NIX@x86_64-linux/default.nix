@@ -43,7 +43,7 @@
   };
 
   networking = {
-    hostName = "THIRA-LINUX";
+    hostName = "UAC-NIX";
     hostId = "1393030b";
     usePredictableInterfaceNames = false;
   };

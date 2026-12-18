@@ -8,15 +8,15 @@
 }:
 mkHost rec {
   type = "nixos";
-  address = "MIMIR-LINUX.rnet.rodriguez.org.uk";
-  hostname = "MIMIR-LINUX";
+  address = "UAC-NIX.rnet.rodriguez.org.uk";
+  hostname = "UAC-NIX";
   hostPlatform = "x86_64-linux";
   hostRoles = [
     "workstation"
+    "gaming"
     "personal"
   ];
   hardwareModules = with inputs; [
-    hardware.nixosModules.lenovo-thinkpad-x220
     hardware.nixosModules.common-cpu-intel
     hardware.nixosModules.common-gpu-intel
     hardware.nixosModules.common-pc-ssd

@@ -105,7 +105,7 @@ in {
   # KillMode=control-group sends its stop signal to every process sharing
   # its cgroup, not just its own main PID. A hyprlock that's still a child
   # of that cgroup is collateral damage on some fraction of those restarts
-  # -- observed on FREYR-LINUX 2026-10-22: a live, already-locked hyprlock
+  # -- observed on PRAETOR-NIX 2026-10-22: a live, already-locked hyprlock
   # vanished with no coredump and no crash log (SIGTERM, like SIGKILL,
   # produces neither), leaving the session ext-session-lock-v1 locked with
   # no client -- Hyprland's "lockscreen app died" screen -- until an

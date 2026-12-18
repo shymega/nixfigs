@@ -8,26 +8,22 @@
 }:
 mkHost rec {
   type = "nixos";
-  address = "MJOLNIR-LINUX.rnet.rodriguez.org.uk";
-  hostname = "MJOLNIR-LINUX";
+  address = "PRAETOR-NIX.rnet.rodriguez.org.uk";
+  hostname = "PRAETOR-NIX";
   hostPlatform = "x86_64-linux";
   hostRoles = [
     "workstation"
     "gaming"
     "personal"
   ];
+  embedHm = true;
   hardwareModules = with inputs; [
-    hardware.nixosModules.common-cpu-intel
-    hardware.nixosModules.common-gpu-intel
-    hardware.nixosModules.common-gpu-nvidia
-    hardware.nixosModules.common-pc-ssd
-    hardware.nixosModules.common-pc
+    hardware.nixosModules.gpd-win-max-2-2023
   ];
   extraModules = [
     {environment.systemPackages = [inputs.nixpkgs.legacyPackages.${hostPlatform}.sbctl];}
   ];
   pubkey = "";
-  embedHm = true;
   remoteBuild = true;
   deployable = true;
 }

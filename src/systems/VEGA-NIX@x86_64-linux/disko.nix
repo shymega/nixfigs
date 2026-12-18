@@ -2,23 +2,25 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 #
-# Declarative reference for THIRA-LINUX's disk layout (TP Art X210Ai,
-# Core Ultra 9 285H). Not wired into `imports`; run manually before install
-# with:
+# Declarative reference for VEGA-NIX's disk layout. Not wired into
+# `imports`; run manually before install with:
 #   nix run github:nix-community/disko -- --mode disko ./disko.nix
 #
 # Replace the `REPLACE_ME_*` by-id paths below with the real
 # `/dev/disk/by-id/...` identifiers (`ls -l /dev/disk/by-id/`) before running.
 #
-# The X210Ai's M.2 2242 slot is left empty -- only the 2.5" SATA bay and the
-# M.2 2280 NVMe slot are used below.
+# This host (a Lenovo ThinkPad X220T) runs a coreboot+EDK II (TianoCore)
+# UEFI build, giving it real UEFI firmware -- unlike the original Libreboot
+# revision of this config, it now boots the same way every other host in
+# this repo does: Limine in EFI mode against a standard ESP.
 {
   disko.devices = {
     disk = {
-      # 2TB 2.5" SATA SSD -- OS pool `ztank`.
-      os_sata = {
+      # 500GB mSATA -- OS pool `ztank`, same dataset layout as
+      # SENTINEL-NIX's `ztank`.
+      msata = {
         type = "disk";
-        device = "/dev/disk/by-id/REPLACE_ME_SATA_SSD_2TB";
+        device = "/dev/disk/by-id/REPLACE_ME_MSATA";
         content = {
           type = "gpt";
           partitions = {
@@ -56,24 +58,32 @@
         };
       };
 
-      # 4TB NVMe (2280) -- data pool `zdata`, single disk.
-      data_nvme = {
+      # 2TB 2.5" SATA SSD -- plain LUKS + xfs for /home, unlocked post-boot
+      # via /etc/crypttab (not initrd), matching the decommissioned
+      # NEO-LINUX's `homecrypt` pattern: the keyfile lives under /persist,
+      # which isn't mounted yet during initrd.
+      home_ssd = {
         type = "disk";
-        device = "/dev/disk/by-id/REPLACE_ME_NVME_2280_4TB";
+        device = "/dev/disk/by-id/REPLACE_ME_SATA_SSD_2TB";
         content = {
           type = "gpt";
           partitions = {
             luks = {
               size = "100%";
               type = "8309";
-              label = "DATA";
+              label = "HOMECRYPT";
               content = {
                 type = "luks";
-                name = "DATA";
+                name = "homecrypt";
+                # Unlocked later via /etc/crypttab (see default.nix), not
+                # boot.initrd.luks.devices -- the keyfile isn't available
+                # until /persist is mounted.
+                initrdUnlock = false;
                 settings.allowDiscards = true;
                 content = {
-                  type = "zfs";
-                  pool = "zdata";
+                  type = "filesystem";
+                  format = "xfs";
+                  mountpoint = "/home";
                 };
               };
             };
@@ -83,7 +93,8 @@
     };
 
     zpool = {
-      # Single-disk OS pool.
+      # Single-disk OS pool. Dataset layout mirrors SENTINEL-NIX's `ztank`
+      # exactly.
       ztank = {
         type = "zpool";
         rootFsOptions = {
@@ -104,35 +115,39 @@
             type = "zfs_fs";
             options.canmount = "off";
           };
-          "crypt/nixos/local" = {
+          "crypt/nixos/linux" = {
             type = "zfs_fs";
             options.canmount = "off";
           };
-          "crypt/nixos/local/root" = {
+          "crypt/nixos/linux/local" = {
+            type = "zfs_fs";
+            options.canmount = "off";
+          };
+          "crypt/nixos/linux/local/root" = {
             type = "zfs_fs";
             mountpoint = "/";
             options.canmount = "on";
           };
-          "crypt/nixos/local/nix-store" = {
+          "crypt/nixos/linux/local/nix-store" = {
             type = "zfs_fs";
             mountpoint = "/nix";
             options.canmount = "on";
           };
-          "crypt/nixos/local/guix-store" = {
+          "crypt/nixos/linux/local/guix-store" = {
             type = "zfs_fs";
             mountpoint = "/gnu";
             options.canmount = "on";
           };
-          "crypt/nixos/safe" = {
+          "crypt/nixos/linux/safe" = {
             type = "zfs_fs";
             options.canmount = "off";
           };
-          "crypt/nixos/safe/persist" = {
+          "crypt/nixos/linux/safe/persist" = {
             type = "zfs_fs";
             mountpoint = "/persist";
             options.canmount = "on";
           };
-          "crypt/nixos/safe/var-store" = {
+          "crypt/nixos/linux/safe/var-store" = {
             type = "zfs_fs";
             mountpoint = "/var";
             options.canmount = "on";
@@ -145,75 +160,6 @@
             type = "zfs_fs";
             mountpoint = "/etc/nixos";
             options.canmount = "on";
-          };
-        };
-      };
-
-      # Single-disk data pool (the 4TB NVMe).
-      zdata = {
-        type = "zpool";
-        rootFsOptions = {
-          acltype = "posixacl";
-          canmount = "off";
-          compression = "lz4";
-          dnodesize = "auto";
-          normalization = "formD";
-          relatime = "on";
-          xattr = "sa";
-        };
-        datasets = {
-          "crypt" = {
-            type = "zfs_fs";
-            options.canmount = "off";
-          };
-          "crypt/shared" = {
-            type = "zfs_fs";
-            options.canmount = "off";
-          };
-          "crypt/shared/virtual" = {
-            type = "zfs_fs";
-            mountpoint = "/data/VMs";
-            options.canmount = "on";
-          };
-          "crypt/shared/ai" = {
-            type = "zfs_fs";
-            mountpoint = "/data/AI";
-            options.canmount = "on";
-          };
-          "crypt/shared/dev" = {
-            type = "zfs_fs";
-            mountpoint = "/data/Development";
-            options.canmount = "on";
-          };
-          "crypt/shared/games" = {
-            type = "zfs_fs";
-            mountpoint = "/data/Games";
-            options.canmount = "on";
-          };
-          "crypt/shared/homes" = {
-            type = "zfs_fs";
-            options.canmount = "off";
-          };
-          "crypt/shared/homes/nixos" = {
-            type = "zfs_fs";
-            mountpoint = "/home";
-            options.canmount = "on";
-          };
-          "crypt/shared/homes/atuin" = {
-            type = "zfs_fs";
-            options.canmount = "off";
-          };
-          "crypt/shared/homes/atuin/nixos" = {
-            type = "zfs_fs";
-            options.canmount = "off";
-          };
-          "crypt/shared/homes/atuin/nixos/linux" = {
-            type = "zfs_volume";
-            size = "4G";
-            content = {
-              type = "filesystem";
-              format = "ext4";
-            };
           };
         };
       };

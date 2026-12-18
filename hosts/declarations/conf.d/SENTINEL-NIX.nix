@@ -8,8 +8,8 @@
 }:
 mkHost rec {
   type = "nixos";
-  address = "FREYR-LINUX.rnet.rodriguez.org.uk";
-  hostname = "FREYR-LINUX";
+  address = "SENTINEL-NIX.rnet.rodriguez.org.uk";
+  hostname = "SENTINEL-NIX";
   hostPlatform = "x86_64-linux";
   hostRoles = [
     "workstation"
@@ -17,11 +17,9 @@ mkHost rec {
     "personal"
   ];
   embedHm = true;
-  hardwareModules = with inputs; [
-    hardware.nixosModules.gpd-win-max-2-2023
-  ];
-  extraModules = [
-    {environment.systemPackages = [inputs.nixpkgs.legacyPackages.${hostPlatform}.sbctl];}
+  extraModules = with inputs; [
+    hardware.nixosModules.gpd-duo
+    {environment.systemPackages = [nixpkgs.legacyPackages.${hostPlatform}.sbctl];}
   ];
   pubkey = "";
   remoteBuild = true;
