@@ -34,6 +34,7 @@
     };
     deploy = import ./nix-support/deploy.nix {inherit self inputs;};
     templates = import ./templates {inherit inputs;};
+    virtual = import ./src/virtual;
     homeConfigurations = import ./hosts/homes {inherit inputs;};
     nixosConfigurations = import ./hosts/nixos {inherit self inputs;};
     darwinConfigurations = import ./hosts/darwin {inherit self inputs;};
