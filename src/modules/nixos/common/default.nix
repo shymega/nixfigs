@@ -12,11 +12,11 @@
 }: let
   isPersonal =
     hostname
-    == "HEIMDALL-LINUX"
-    || hostname == "MJOLNIR-LINUX"
-    || hostname == "FREYR-LINUX"
-    || hostname == "THIRA-LINUX"
-    || hostname == "TYR-LINUX";
+    == "SENTINEL-NIX"
+    || hostname == "BFG9k-NIX"
+    || hostname == "PRAETOR-NIX"
+    || hostname == "UAC-NIX"
+    || hostname == "BALLISTA-NIX";
   isDeltaZero = hostname == "DELTA-ZERO" || hostname == "delta-zero";
 in {
   imports =
@@ -93,7 +93,7 @@ in {
       {
         hyprlock = {};
       }
-      // optionalAttrs (hasSuffix "-LINUX" hostname) {
+      // optionalAttrs (hasSuffix "-NIX" hostname || hasSuffix "-LINUX" hostname) {
         login.gnupg = {
           enable = true;
           noAutostart = true;

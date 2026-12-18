@@ -76,7 +76,7 @@ in {
     stateVersion = "26.11";
     sessionVariables =
       {
-        OLLAMA_HOST = "mjolnir-linux.laperm-anoles.ts.net:11434";
+        OLLAMA_HOST = "bfg9k-nix.laperm-anoles.ts.net:11434";
       }
       // config.systemd.user.sessionVariables;
     packages = with pkgs;

@@ -25,7 +25,7 @@ in {
       description = ''
         Path within the B2 bucket used as this host's restic repository.
         Kept per-host (rather than one shared repository) to avoid restic
-        lock contention between MJOLNIR, HEIMDALL and FREYR backing up
+        lock contention between BFG9k, SENTINEL and PRAETOR backing up
         concurrently.
       '';
     };
@@ -65,8 +65,8 @@ in {
       type = types.str;
       default = "15m";
       description = ''
-        Random jitter added before each run, so MJOLNIR, HEIMDALL and
-        FREYR don't all hit B2 at the same moment.
+        Random jitter added before each run, so BFG9k, SENTINEL and
+        PRAETOR don't all hit B2 at the same moment.
       '';
     };
 

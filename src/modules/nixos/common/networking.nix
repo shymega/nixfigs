@@ -13,6 +13,7 @@
 }: let
   inherit (libx) isNixOS;
   inherit (pkgs.lib) hasSuffix;
+  isWorkstation = host: hasSuffix "-NIX" host || hasSuffix "-LINUX" host;
   isWork = lib.checkRoles ["work"] config;
   hasNetworkSecrets = config.sops.secrets ? network_manager_env;
   profiles =
@@ -37,7 +38,7 @@ in {
     ethernet.macAddress = "stable";
     wifi.powersave = true;
     enable = true;
-    dispatcherScripts = lib.optionals (isNixOS && hasSuffix "-LINUX" config.networking.hostName) [
+    dispatcherScripts = lib.optionals (isNixOS && isWorkstation config.networking.hostName) [
       {
         source = "${self}/static/nixos/rootfs/etc/NetworkManager/dispatcher.d/05-wireless-toggle";
         type = "basic";

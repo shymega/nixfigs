@@ -5,7 +5,7 @@
 # Supports age-encrypted SSH pubkeys, GPG, and Yubikeys
 keys:
   # SSH public keys for age encryption
-  - &ssh_heimdall age1ssh-ed25519-key-example-heimdall-linux
+  - &ssh_sentinel age1ssh-ed25519-key-example-sentinel-nix
   - &ssh_neo age1ssh-ed25519-key-example-neo-linux
   # GPG keys
   - &gpg_personal 0x1234567890ABCDEF1234567890ABCDEF12345678
@@ -13,10 +13,10 @@ keys:
   - &yubikey_piv age1yubikey1q2w3e4r5t6y7u8i9o0p1q2w3e4r5t6y7u8i9o0p1q2w3e4r5t6y
 creation_rules:
   # Host-specific secrets
-  - path_regex: secrets/hosts/HEIMDALL-LINUX/.*\.yaml$
+  - path_regex: secrets/hosts/SENTINEL-NIX/.*\.yaml$
     key_groups:
       - age:
-          - *ssh_heimdall
+          - *ssh_sentinel
           - *yubikey_piv
         pgp:
           - *gpg_personal
@@ -24,7 +24,7 @@ creation_rules:
   - path_regex: secrets/global/.*\.yaml$
     key_groups:
       - age:
-          - *ssh_heimdall
+          - *ssh_sentinel
           - *ssh_neo
           - *yubikey_piv
         pgp:
@@ -33,7 +33,7 @@ creation_rules:
   - path_regex: secrets/users/.*\.yaml$
     key_groups:
       - age:
-          - *ssh_heimdall
+          - *ssh_sentinel
           - *ssh_neo
           - *yubikey_piv
         pgp:

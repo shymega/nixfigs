@@ -54,7 +54,7 @@ with lib; let
 in {
   options.nixfigs.graphical.needsNoAtomicDrm = mkOption {
     type = types.bool;
-    default = builtins.elem config.networking.hostName ["MJOLNIR-LINUX" "ct-lt-2506-nixos"];
+    default = builtins.elem config.networking.hostName ["BFG9k-NIX" "ct-lt-2506-nixos"];
     description = ''
       evdi (DisplayLink) doesn't reliably signal atomic commit completion
       behind the PRIME-sync nvidia/intel hybrid pipeline on these hosts,

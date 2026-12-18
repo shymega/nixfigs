@@ -65,7 +65,7 @@
   };
 
   networking = {
-    hostName = "HEIMDALL-LINUX";
+    hostName = "SENTINEL-NIX";
     hostId = "aa1cf1f3";
     usePredictableInterfaceNames = false;
   };
@@ -367,11 +367,11 @@
 
   environment.systemPackages = with pkgs; [
     dmidecode
-    (writeShellScriptBin "heimdall-system-report" ''
+    (writeShellScriptBin "sentinel-system-report" ''
       set -euo pipefail
-      out="$HOME/heimdall-system-report.txt"
+      out="$HOME/sentinel-system-report.txt"
       {
-        echo "=== HEIMDALL-LINUX system report ($(${lib.getExe' coreutils "date"} -u +%Y-%m-%dT%H:%M:%SZ)) ==="
+        echo "=== SENTINEL-NIX system report ($(${lib.getExe' coreutils "date"} -u +%Y-%m-%dT%H:%M:%SZ)) ==="
         echo
         echo "--- Kernel ---"
         ${lib.getExe' coreutils "uname"} -a

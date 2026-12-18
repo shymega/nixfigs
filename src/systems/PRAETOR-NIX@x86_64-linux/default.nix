@@ -73,7 +73,7 @@ in {
   };
 
   networking = {
-    hostName = "FREYR-LINUX";
+    hostName = "PRAETOR-NIX";
     hostId = "c4e0feaa";
     usePredictableInterfaceNames = false;
   };

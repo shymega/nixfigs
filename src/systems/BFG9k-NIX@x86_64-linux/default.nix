@@ -46,7 +46,7 @@
   };
 
   networking = {
-    hostName = "MJOLNIR-LINUX";
+    hostName = "BFG9k-NIX";
     hostId = "588f3eab";
     usePredictableInterfaceNames = false;
   };

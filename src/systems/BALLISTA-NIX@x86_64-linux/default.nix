@@ -41,7 +41,7 @@ in {
   };
 
   networking = {
-    hostName = "TYR-LINUX";
+    hostName = "BALLISTA-NIX";
     hostId = "c6153b29";
     usePredictableInterfaceNames = false;
   };
@@ -75,7 +75,7 @@ in {
 
     extraModulePackages = with config.boot.kernelPackages; [zfs];
 
-    zfs.devNodes = "/dev/TYR-LINUX/ROOT";
+    zfs.devNodes = "/dev/BALLISTA-NIX/ROOT";
 
     extraModprobeConfig = ''
       options kvm_intel nested=1

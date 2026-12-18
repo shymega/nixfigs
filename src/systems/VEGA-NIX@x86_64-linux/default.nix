@@ -26,7 +26,7 @@
   '';
 
   networking = {
-    hostName = "MIMIR-LINUX";
+    hostName = "VEGA-NIX";
     hostId = "9c59cc48";
     usePredictableInterfaceNames = false;
   };
