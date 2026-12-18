@@ -7,6 +7,7 @@
     ./common
     ./alarm-clock.nix
     ./restic-backup.nix
+    ./restic-backup-work.nix
     ./window-managers.nix
   ];
 }
