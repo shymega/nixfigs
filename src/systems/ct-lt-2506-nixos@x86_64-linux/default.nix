@@ -33,6 +33,11 @@
   zramSwap.enable = true;
   zramSwap.algorithm = "zstd";
   boot = {
+    # USB display adapters, autoloaded by USB ID.
+    extraModulePackages = lib.optionals (pkgs ? ms9133 && pkgs ? mct-t6) [
+      (pkgs.ms9133.override {inherit (config.boot.kernelPackages) kernel kernelModuleMakeFlags;})
+      (pkgs.mct-t6.override {inherit (config.boot.kernelPackages) kernel kernelModuleMakeFlags;})
+    ];
     crashDump = {
       enable = true;
       reservedMemory = "256M";
@@ -77,8 +82,8 @@
         "armv6l-linux"
         "armv7l-linux"
         "riscv64-linux"
-        "wasm32-wasi"
-        "wasm64-wasi"
+        "wasm32-wasip1"
+        "wasm64-wasip1"
       ];
       registrations."riscv64-linux" = {
         wrapInterpreterInShell = false;

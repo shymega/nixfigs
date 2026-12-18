@@ -1,7 +1,12 @@
 # SPDX-FileCopyrightText: 2023-2026 Dom 'shymega' Rodriguez <shymega@shymega.org.uk>
 #
 # SPDX-License-Identifier: GPL-3.0-only
-{pkgs, ...}: {
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}: {
   programs.gh = {
     enable = true;
     settings.git_protocol = "ssh";
@@ -10,8 +15,13 @@
   programs.git = {
     enable = true;
     lfs.enable = true;
-    userName = "Dom Rodriguez (Codethink)";
-    userEmail = "Dom.Rodriguez@codethink.co.uk";
+    # Identity is supplied by a work-scoped secret to avoid hardcoding
+    # employer-specific details in the monolith.
+    userName = lib.mkDefault "Dom Rodriguez";
+    userEmail = lib.mkDefault "domrodriguez@localhost";
+    includes = lib.optionals (config.age.secrets ? work_git_identity) [
+      {path = config.age.secrets.work_git_identity.path;}
+    ];
     ignore = [
       "result"
       "target"
