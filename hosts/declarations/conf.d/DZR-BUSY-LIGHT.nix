@@ -10,6 +10,7 @@ mkHost rec {
   type = "nixos";
   hostname = "DZR-BUSY-LIGHT";
   hostPlatform = "armv6l-linux";
+  buildPlatform = "x86_64-linux";
   hostRoles = ["minimal"];
   baseModules = [];
   hardwareModules = with inputs; [
