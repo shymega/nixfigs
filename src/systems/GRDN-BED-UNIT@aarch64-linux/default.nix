@@ -55,6 +55,8 @@
     };
   };
 
+  nixfigs.images.sd.enable = true;
+
   sdImage = {
     compressImage = false;
   };

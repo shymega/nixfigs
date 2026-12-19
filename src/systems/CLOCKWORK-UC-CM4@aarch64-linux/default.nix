@@ -79,6 +79,8 @@
       filter = lib.mkForce "bcm2711-rpi-4*.dtb";
     };
   };
+  nixfigs.images.sd.enable = true;
+
   sdImage = {
     compressImage = false;
     imageName = "CLOCKWORK-UC-CM4.img";

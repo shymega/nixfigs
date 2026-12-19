@@ -11,6 +11,7 @@
   imports = [
     ./hardware-configuration.nix
     ./sd-image.nix
+    ../../modules/nixos/images.nix
   ];
   nixpkgs = {
     hostPlatform.system = "armv6l-linux";
@@ -63,6 +64,8 @@
       ];
     };
   };
+
+  nixfigs.images.sd.enable = true;
 
   sdImage = {
     compressImage = true;

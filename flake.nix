@@ -71,20 +71,21 @@
           hostImages = lib.concatMapAttrs (name: host:
             lib.optionalAttrs (host.pkgs.stdenv.hostPlatform.system == system) (
               let
-                cfg = host.config.nixfigs.images or {};
-                isoEnabled = cfg.iso.enable or false;
-                sdEnabled = cfg.sd.enable or false;
+                cfg = host.config;
+                hasImages = (cfg ? nixfigs) && (cfg.nixfigs ? images);
+                isoEnabled = hasImages && cfg.nixfigs.images.iso.enable;
+                sdEnabled = hasImages && cfg.nixfigs.images.sd.enable;
               in
                 lib.optionalAttrs isoEnabled {
                   "${name}-iso" =
-                    host.config.system.build.isoImage or
+                    cfg.system.build.isoImage or
                     (host.extendModules {
                       modules = ["${inputs.nixpkgs}/nixos/modules/installer/cd-dvd/iso-image.nix"];
                     }).config.system.build.isoImage;
                 }
                 // lib.optionalAttrs sdEnabled {
                   "${name}-sd-image" =
-                    host.config.system.build.sdImage or
+                    cfg.system.build.sdImage or
                     (host.extendModules {
                       modules = ["${inputs.nixpkgs}/nixos/modules/installer/sd-card/sd-image.nix"];
                     }).config.system.build.sdImage;
