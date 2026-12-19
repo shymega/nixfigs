@@ -1,0 +1,1 @@
+../conf.d/bootstrap-x86_64-plasma.nix

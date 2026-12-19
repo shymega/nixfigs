@@ -1,18 +1,21 @@
 # SPDX-FileCopyrightText: 2023-2026 Dom 'shymega' Rodriguez <shymega@shymega.org.uk>
 #
 # SPDX-License-Identifier: GPL-3.0-only
-{mkHost, ...}:
+{
+  mkHost,
+  inputs,
+  ...
+}:
 mkHost {
   type = "nixos";
-  hostname = "installer-aarch64";
-  hostPlatform = "aarch64-linux";
-  hostRoles = [
-    "installer"
-    "personal"
-  ];
+  hostname = "bootstrap-x86_64-cli";
+  hostPlatform = "x86_64-linux";
+  hostRoles = ["installer"];
 
+  baseModules = with inputs; [sops-nix.nixosModules.default];
   pubkey = null;
   embedHm = false;
   remoteBuild = false;
   deployable = false;
+  enableFoundationModules = false;
 }
