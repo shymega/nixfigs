@@ -6,6 +6,7 @@
     ./metadata
     ./common
     ./alarm-clock.nix
+    ./images.nix
     ./restic-backup.nix
     ./restic-backup-work.nix
     ./window-managers.nix

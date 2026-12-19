@@ -61,17 +61,42 @@
       );
     packages = let
       inherit (inputs.shypkgs-public) forAllSystems;
+      inherit (inputs.nixpkgs) lib;
     in
       forAllSystems (
         system: let
           pkgs = import inputs.nixpkgs {
             inherit system;
           };
+          hostImages = lib.concatMapAttrs (name: host:
+            lib.optionalAttrs (host.pkgs.stdenv.hostPlatform.system == system) (
+              let
+                cfg = host.config.nixfigs.images or {};
+                isoEnabled = cfg.iso.enable or false;
+                sdEnabled = cfg.sd.enable or false;
+              in
+                lib.optionalAttrs isoEnabled {
+                  "${name}-iso" =
+                    host.config.system.build.isoImage or
+                    (host.extendModules {
+                      modules = ["${inputs.nixpkgs}/nixos/modules/installer/cd-dvd/iso-image.nix"];
+                    }).config.system.build.isoImage;
+                }
+                // lib.optionalAttrs sdEnabled {
+                  "${name}-sd-image" =
+                    host.config.system.build.sdImage or
+                    (host.extendModules {
+                      modules = ["${inputs.nixpkgs}/nixos/modules/installer/sd-card/sd-image.nix"];
+                    }).config.system.build.sdImage;
+                }
+            ))
+          self.nixosConfigurations;
         in
           inputs.shypkgs-public.packages.${system}
           // {
             totp = pkgs.callPackage ./packages/totp {};
           }
+          // hostImages
       );
 
     inherit (hydraModule) hydraJobs;
