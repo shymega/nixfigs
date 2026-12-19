@@ -21,5 +21,12 @@ in {
         )
         self.nixosConfigurations
       );
+    netbootImages = with builtins;
+      mapAttrs (_: v: v.config.system.build.netbootRamdisk) (
+        filterAttrs (
+          _: v: hasAttrByPath ["config" "system" "build" "netbootRamdisk"] v
+        )
+        self.nixosConfigurations
+      );
   };
 }

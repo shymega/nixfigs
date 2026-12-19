@@ -72,6 +72,14 @@
               hasImages = (cfg ? nixfigs) && (cfg.nixfigs ? images);
               isoEnabled = hasImages && cfg.nixfigs.images.iso.enable;
               sdEnabled = hasImages && cfg.nixfigs.images.sd.enable;
+              netbootEnabled = hasImages && cfg.nixfigs.images.netboot.enable;
+              netbootConfig =
+                if cfg ? system.build.netbootRamdisk
+                then cfg
+                else
+                  (host.extendModules {
+                    modules = ["${inputs.nixpkgs}/nixos/modules/installer/netboot/netboot.nix"];
+                  }).config;
             in
               lib.optionalAttrs isoEnabled {
                 "${name}-iso" =
@@ -86,6 +94,22 @@
                   (host.extendModules {
                     modules = ["${inputs.nixpkgs}/nixos/modules/installer/sd-card/sd-image.nix"];
                   }).config.system.build.sdImage;
+              }
+              // lib.optionalAttrs netbootEnabled {
+                "${name}-netboot" = pkgs.linkFarm "${name}-netboot" [
+                  {
+                    name = "kernel";
+                    path = netbootConfig.boot.kernelPackages.kernel.target;
+                  }
+                  {
+                    name = "initrd";
+                    path = "${netbootConfig.system.build.netbootRamdisk}/initrd";
+                  }
+                  {
+                    name = "netboot.ipxe";
+                    path = "${netbootConfig.system.build.netbootIpxeScript}/netboot.ipxe";
+                  }
+                ];
               }
           ))
         self.nixosConfigurations;

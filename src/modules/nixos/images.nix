@@ -6,5 +6,6 @@ with lib; {
   options.nixfigs.images = {
     iso.enable = mkEnableOption "ISO image package for this host";
     sd.enable = mkEnableOption "SD card image package for this host";
+    netboot.enable = mkEnableOption "Netboot image package for this host";
   };
 }

@@ -32,6 +32,6 @@ in {
     pkgs = mapAttrs filterValidPkgs self.packages;
     hosts = mapAttrs getConfigTopLevel self.nixosConfigurations;
     users = mapAttrs getActivationPackage self.homeConfigurations;
-    inherit (self.builds) sdImages isoImages;
+    inherit (self.builds) sdImages isoImages netbootImages;
   };
 }
