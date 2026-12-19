@@ -36,7 +36,7 @@
     users."dzrodriguez" = {
       isNormalUser = true;
       description = "Dom RODRIGUEZ";
-      password = lib.mkForce "changeme";
+      hashedPassword = "!"; # No password; log in with the SSH key.
       openssh.authorizedKeys.keys = [pubkey];
       linger = true;
       subUidRanges = [
@@ -62,6 +62,9 @@
       ];
     };
   };
+
+  # dzrodriguez has no password, so sudo can't ask for one.
+  security.sudo.wheelNeedsPassword = false;
 
   nixfigs.images.sd.enable = true;
 

@@ -81,7 +81,7 @@
 
   services.openssh = {
     enable = true;
-    settings.PasswordAuthentication = true;
+    settings.PasswordAuthentication = false;
   };
 
   services.udev = {
