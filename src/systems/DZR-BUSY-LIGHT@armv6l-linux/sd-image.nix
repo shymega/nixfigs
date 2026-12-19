@@ -26,8 +26,6 @@
   ];
 
   boot = {
-    loader.grub.enable = false;
-    loader.generic-extlinux-compatible.enable = true;
     consoleLogLevel = lib.mkDefault 7;
     kernelPackages = lib.mkDefault pkgs.linuxPackages_6_6;
     kernelModules = [
@@ -69,7 +67,6 @@
     git
   ];
 
-  networking.wireless.enable = true;
   hardware.i2c.enable = true;
 
   # ShellCheck cannot bootstrap on armv6l in this nixpkgs.
