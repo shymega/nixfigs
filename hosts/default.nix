@@ -12,6 +12,7 @@
     address ? "${hostname}.dzr.devices.rnet.rodriguez.org.uk",
     hostname ? null,
     hostPlatform ? "x86_64-linux",
+    buildPlatform ? hostPlatform,
     username ? "dzrodriguez",
     baseModules ?
       with inputs; [
@@ -42,6 +43,7 @@
         inherit
           address
           baseModules
+          buildPlatform
           deployable
           embedHm
           extraModules

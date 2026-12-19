@@ -17,6 +17,14 @@
       config = self.nixpkgs-config;
     };
 
+  # Like genPkgs, but cross-compiling from localSystem to crossSystem.
+  genCrossPkgs = localSystem: crossSystem: overlays:
+    import inputs.nixpkgs {
+      inherit localSystem crossSystem;
+      overlays = builtins.attrValues self.overlays ++ overlays;
+      config = self.nixpkgs-config;
+    };
+
   # All supported systems
   allSystems = [
     "x86_64-linux"
