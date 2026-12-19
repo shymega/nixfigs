@@ -115,7 +115,8 @@
         self.nixosConfigurations;
       in
         (inputs.shypkgs-public.packages.${system} or {})
-        // {
+        # armv6l-linux only carries host images; native armv6l builds are impractical.
+        // lib.optionalAttrs (system != "armv6l-linux") {
           totp = pkgs.callPackage ./packages/totp {};
         }
         // hostImages;
