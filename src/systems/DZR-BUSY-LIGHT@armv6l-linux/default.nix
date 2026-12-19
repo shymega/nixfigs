@@ -27,10 +27,10 @@
 
   users = {
     mutableUsers = false;
-    users."root".password = "!"; # Lock account.
+    users."root".hashedPassword = "!"; # Lock account.
     users."app" = {
       isNormalUser = true;
-      password = "!";
+      hashedPassword = "!";
       linger = true;
     };
     users."dzrodriguez" = {
