@@ -57,7 +57,7 @@
     if isAarch64
     then [
       dtc
-      u-boot-tools
+      ubootTools
       lshw
       smartmontools
     ]
@@ -219,11 +219,10 @@ in
 
     config = mkIf cfg.enable (mkMerge [
       {
-        boot.initrd.systemd.enable = true;
-
         boot.supportedFilesystems = mkIf cfg.includeZFS ["zfs"];
         boot.zfs = mkIf cfg.includeZFS {
           forceImportAll = true;
+          forceImportRoot = true;
           package = config.boot.kernelPackages.zfs_cachyos or pkgs.zfs;
         };
         networking.hostId = mkIf (cfg.includeZFS && cfg.hostId != null) cfg.hostId;
@@ -255,7 +254,7 @@ in
         };
 
         sops = {
-          defaultSopsFile = ../../../secrets/personal/installer/config.yaml;
+          defaultSopsFile = ../../../../secrets/personal/installer/config.yaml;
           secrets = {
             "zerotier-network-id" = mkIf cfg.includeZeroTier {
               mode = "0444";
@@ -266,6 +265,7 @@ in
               mode = "0444";
               owner = "root";
               group = "root";
+              neededForUsers = true;
             };
             network_manager_env = {
               mode = "0400";
@@ -296,22 +296,29 @@ in
             "networkmanager"
           ];
           openssh.authorizedKeys.keys = cfg.sshKeys;
-          openssh.authorizedKeys.keyFiles =
-            mkIf (cfg.sshKeys == [] && (config.sops.secrets ? "${cfg.sshKeySecret}"))
-            [
-              config.sops.secrets."${cfg.sshKeySecret}".path
-            ];
           shell = pkgs.fish;
         };
 
         users.users.root = {
           openssh.authorizedKeys.keys = cfg.sshKeys;
-          openssh.authorizedKeys.keyFiles =
-            mkIf (cfg.sshKeys == [] && (config.sops.secrets ? "${cfg.sshKeySecret}"))
-            [
-              config.sops.secrets."${cfg.sshKeySecret}".path
-            ];
         };
+
+        # The sops key is decrypted at activation time, so it cannot be
+        # embedded via authorizedKeys.keyFiles (which is read at build time).
+        system.activationScripts."nixfigs-installer-ssh-keys" =
+          mkIf (cfg.sshKeys == [] && (config.sops.secrets ? "${cfg.sshKeySecret}"))
+          {
+            deps = ["setupSecretsForUsers"];
+            text = ''
+              install -d -m 0700 -o installer -g users /home/installer/.ssh
+              cat ${config.sops.secrets."${cfg.sshKeySecret}".path} > /home/installer/.ssh/authorized_keys
+              chown installer:users /home/installer/.ssh/authorized_keys
+              chmod 0600 /home/installer/.ssh/authorized_keys
+              install -d -m 0700 /root/.ssh
+              cat ${config.sops.secrets."${cfg.sshKeySecret}".path} > /root/.ssh/authorized_keys
+              chmod 0600 /root/.ssh/authorized_keys
+            '';
+          };
 
         environment.systemPackages = commonPackages ++ archPackages ++ cfg.extraPackages;
         programs.fish.enable = true;
@@ -329,7 +336,7 @@ in
           "flakes"
         ];
 
-        services.getty.autologinUser = "installer";
+        services.getty.autologinUser = lib.mkForce "installer";
 
         environment.etc."issue".text = ''
           NixOS Installer (${outputFormat})
@@ -405,20 +412,20 @@ in
 
       (mkIf hasIsoModule {
         isoImage = {
-          isoName = cfg.imageName;
           makeEfiBootable = mkIf (cfg.bootMode == "uefi" || cfg.bootMode == "both") true;
           makeUsbBootable = mkIf (cfg.bootMode == "bios" || cfg.bootMode == "both") true;
         };
+        image.fileName = cfg.imageName;
       })
 
       (mkIf hasSdModule {
         sdImage = {
-          inherit (cfg) imageName;
           inherit (cfg.sdCard) populateRootCommands;
           inherit (cfg.sdCard) populateFirmwareCommands;
           inherit (cfg.sdCard) firmwareSize;
           compressImage = true;
         };
+        image.fileName = cfg.imageName;
       })
     ]);
   }
