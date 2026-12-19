@@ -5,6 +5,7 @@
   lib,
   pkgs,
   modulesPath,
+  pubkey,
   ...
 }: {
   imports = [
@@ -36,6 +37,7 @@
       isNormalUser = true;
       description = "Dom RODRIGUEZ";
       password = lib.mkForce "changeme";
+      openssh.authorizedKeys.keys = [pubkey];
       linger = true;
       subUidRanges = [
         {
