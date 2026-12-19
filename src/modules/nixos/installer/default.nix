@@ -7,51 +7,48 @@
   hostname,
   pkgs,
   inputs,
+  pubkey ? null,
   ...
 }: let
   cfg = config.nixfigs.installer;
-  isPersonal = builtins.elem "personal" (config.nixfigs.hostRoles or []);
 
-  # Determine architecture-specific settings
   inherit (config.nixpkgs.hostPlatform) isAarch64;
   isX86_64 = config.nixpkgs.hostPlatform.isx86_64;
 
-  # Auto-detect output format based on configuration options
   hasIsoModule = cfg.isoImage.enable;
   hasSdModule = cfg.sdImage.enable;
+  hasNetbootModule = cfg.netbootImage.enable;
 
-  # Determine output format implicitly
+  outputFormats =
+    lib.optional hasIsoModule "iso"
+    ++ lib.optional hasSdModule "sd-card"
+    ++ lib.optional hasNetbootModule "netboot";
   outputFormat =
-    if hasIsoModule && hasSdModule
-    then "both"
-    else if hasIsoModule
+    if outputFormats == []
     then "iso"
-    else if hasSdModule
-    then "sd-card"
-    else "iso"; # fallback
+    else lib.concatStringsSep "+" outputFormats;
+
+  headscaleHostname =
+    if cfg.headscale.hostname != null
+    then cfg.headscale.hostname
+    else config.networking.hostName;
+
+  hasHeadscaleAuthKey = config.sops.secrets ? "${cfg.headscale.authKeySecret}";
 
   # Common packages for all architectures
   commonPackages = with pkgs; [
-    # ZFS utilities
     zfs
-    # Network tools
     curl
     wget
-    # Text editors
     vim
     nano
-    # System tools
     htop
     tree
     lsof
-    # Git for cloning configurations
     git
-    # Partition tools
     gptfdisk
     parted
-    # Archive tools
     unzip
-    # Fish shell
     fish
   ];
 
@@ -59,7 +56,6 @@
   archPackages = with pkgs;
     if isAarch64
     then [
-      # ARM-specific tools
       dtc
       u-boot-tools
       lshw
@@ -67,7 +63,6 @@
     ]
     else if isX86_64
     then [
-      # x86_64-specific tools
       dmidecode
       pciutils
       usbutils
@@ -76,12 +71,31 @@
       nvme-cli
     ]
     else [];
+
+  headscaleJoinScript = pkgs.writeShellScript "nixfigs-headscale-join" ''
+    set -eu
+
+    auth_key_file="${config.sops.secrets.${cfg.headscale.authKeySecret}.path}"
+    if [ ! -s "$auth_key_file" ] || grep -q 'REPLACE' "$auth_key_file"; then
+      echo "Headscale auth key is not configured; skipping tailnet join."
+      exit 0
+    fi
+
+    exec ${pkgs.tailscale}/bin/tailscale up \
+      --login-server=${lib.escapeShellArg cfg.headscale.controlUrl} \
+      --authkey="$(cat "$auth_key_file")" \
+      --hostname=${lib.escapeShellArg headscaleHostname} \
+      ${lib.optionalString cfg.headscale.acceptRoutes "--accept-routes \\"}
+      ${lib.optionalString cfg.headscale.ssh "--ssh \\"}
+      --accept-dns=false
+  '';
 in
   with lib; {
     imports = with inputs; [
       "${nixpkgs}/nixos/modules/installer/cd-dvd/installation-cd-minimal.nix"
       "${nixpkgs}/nixos/modules/installer/cd-dvd/iso-image.nix"
       "${nixpkgs}/nixos/modules/installer/sd-card/sd-image.nix"
+      "${nixpkgs}/nixos/modules/installer/netboot/netboot.nix"
     ];
     options = {
       nixfigs.installer = {
@@ -89,6 +103,7 @@ in
 
         isoImage.enable = mkEnableOption "Enable ISO image generation";
         sdImage.enable = mkEnableOption "Enable SD card image generation";
+        netbootImage.enable = mkEnableOption "Enable netboot image generation";
 
         imageName = mkOption {
           type = types.str;
@@ -118,16 +133,65 @@ in
           description = "Include ZFS support";
         };
 
+        hostId = mkOption {
+          type = types.nullOr (types.strMatching "[0-9a-fA-F]{8}");
+          default = null;
+          description = "ZFS host ID. Set this on hosts that enable ZFS.";
+        };
+
         sshKeys = mkOption {
           type = types.listOf types.str;
-          default = ["${pubkey}"];
+          default = optionals (pubkey != null && pubkey != "") [pubkey];
           description = "SSH public keys to include in the installer";
+        };
+
+        sshKeySecret = mkOption {
+          type = types.str;
+          default = "installer-ssh-keys";
+          description = "Name of the sops secret holding SSH public keys";
         };
 
         extraPackages = mkOption {
           type = types.listOf types.package;
           default = [];
           description = "Additional packages to include in the installer";
+        };
+
+        headscale = {
+          enable = mkEnableOption "automatic Headscale join on boot";
+
+          controlUrl = mkOption {
+            type = types.str;
+            default = "https://headscale.example.invalid";
+            description = ''
+              URL of the Headscale control server. Override this on bootstrap
+              hosts with the real endpoint.
+            '';
+          };
+
+          authKeySecret = mkOption {
+            type = types.str;
+            default = "headscale-auth-key";
+            description = "Name of the sops secret holding the Headscale auth key";
+          };
+
+          hostname = mkOption {
+            type = types.nullOr types.str;
+            default = null;
+            description = "Tailnet hostname; defaults to the host's networking.hostName";
+          };
+
+          acceptRoutes = mkOption {
+            type = types.bool;
+            default = true;
+            description = "Accept subnet routes advertised by the tailnet";
+          };
+
+          ssh = mkOption {
+            type = types.bool;
+            default = true;
+            description = "Enable Tailscale SSH on the joined node";
+          };
         };
 
         # SD card specific options
@@ -155,20 +219,34 @@ in
 
     config = mkIf cfg.enable (mkMerge [
       {
-        # Common installer configuration
-        # Enable systemd in stage 1
         boot.initrd.systemd.enable = true;
 
-        # ZFS support
         boot.supportedFilesystems = mkIf cfg.includeZFS ["zfs"];
-        boot.zfs.forceImportAll = mkIf cfg.includeZFS true;
+        boot.zfs = mkIf cfg.includeZFS {
+          forceImportAll = true;
+          package = config.boot.kernelPackages.zfs_cachyos or pkgs.zfs;
+        };
+        networking.hostId = mkIf (cfg.includeZFS && cfg.hostId != null) cfg.hostId;
 
-        # Network configuration
+        # NetworkManager owns connectivity so that the flake-defined WiFi
+        # profiles can be used to reach the control server before tailscaled.
         networking.useDHCP = lib.mkDefault true;
-        networking.useNetworkd = true;
-        systemd.network.enable = true;
+        networking.useNetworkd = lib.mkDefault false;
+        systemd.network.enable = lib.mkDefault false;
 
-        # ZeroTier configuration
+        networking.networkmanager = {
+          enable = lib.mkDefault true;
+          ensureProfiles = {
+            profiles =
+              if config.sops.secrets ? network_manager_env
+              then inputs.nixfigs-networks.networks.all
+              else {};
+            environmentFiles = optionals (config.sops.secrets ? network_manager_env) [
+              config.sops.secrets.network_manager_env.path
+            ];
+          };
+        };
+
         services.zerotierone = mkIf cfg.includeZeroTier {
           enable = true;
           joinNetworks = mkIf (config.sops.secrets ? "zerotier-network-id") [
@@ -176,8 +254,7 @@ in
           ];
         };
 
-        # SOPS secrets configuration for installer
-        sops = mkIf (isPersonal && (cfg.includeZeroTier || cfg.sshKeys == [])) {
+        sops = {
           defaultSopsFile = ../../../secrets/personal/installer/config.yaml;
           secrets = {
             "zerotier-network-id" = mkIf cfg.includeZeroTier {
@@ -185,15 +262,24 @@ in
               owner = "root";
               group = "root";
             };
-            "installer-ssh-keys" = mkIf (cfg.sshKeys == []) {
+            ${cfg.sshKeySecret} = mkIf (cfg.sshKeys == []) {
               mode = "0444";
+              owner = "root";
+              group = "root";
+            };
+            network_manager_env = {
+              mode = "0400";
+              owner = "root";
+              group = "root";
+            };
+            ${cfg.headscale.authKeySecret} = mkIf cfg.headscale.enable {
+              mode = "0400";
               owner = "root";
               group = "root";
             };
           };
         };
 
-        # SSH configuration
         services.openssh = {
           enable = true;
           settings = {
@@ -203,7 +289,6 @@ in
           };
         };
 
-        # User configuration
         users.users.installer = {
           isNormalUser = true;
           extraGroups = [
@@ -212,9 +297,9 @@ in
           ];
           openssh.authorizedKeys.keys = cfg.sshKeys;
           openssh.authorizedKeys.keyFiles =
-            mkIf (cfg.sshKeys == [] && (config.sops.secrets ? "installer-ssh-keys"))
+            mkIf (cfg.sshKeys == [] && (config.sops.secrets ? "${cfg.sshKeySecret}"))
             [
-              config.sops.secrets."installer-ssh-keys".path
+              config.sops.secrets."${cfg.sshKeySecret}".path
             ];
           shell = pkgs.fish;
         };
@@ -222,55 +307,45 @@ in
         users.users.root = {
           openssh.authorizedKeys.keys = cfg.sshKeys;
           openssh.authorizedKeys.keyFiles =
-            mkIf (cfg.sshKeys == [] && (config.sops.secrets ? "installer-ssh-keys"))
+            mkIf (cfg.sshKeys == [] && (config.sops.secrets ? "${cfg.sshKeySecret}"))
             [
-              config.sops.secrets."installer-ssh-keys".path
+              config.sops.secrets."${cfg.sshKeySecret}".path
             ];
         };
 
-        # Essential packages for installer
         environment.systemPackages = commonPackages ++ archPackages ++ cfg.extraPackages;
-
-        # Enable fish shell
         programs.fish.enable = true;
 
-        # Console configuration
         console = {
           font = "Lat2-Terminus16";
           keyMap = "us";
         };
 
-        # Locale settings
         i18n.defaultLocale = "en_US.UTF-8";
-
-        # Time zone
         time.timeZone = "UTC";
 
-        # Enable flakes
         nix.settings.experimental-features = [
           "nix-command"
           "flakes"
         ];
 
-        # Auto-login for installer user
         services.getty.autologinUser = "installer";
 
-        # Welcome message
         environment.etc."issue".text = ''
           NixOS Installer (${outputFormat})
           ======================${lib.stringAsChars (_x: "=") outputFormat}
 
-          Welcome to the NixOS installer environment!
+          Welcome to the NixOS bootstrap environment!
 
           This system includes:
           - ZFS support for advanced storage management
-          - ZeroTier for network connectivity
           - SSH access with pre-configured keys
-          - Essential system administration tools
+          - NetworkManager with WiFi profiles from this flake
+          ${lib.optionalString cfg.headscale.enable "- Automatic Headscale join\n          "}- Essential system administration tools
 
           Architecture: ${config.nixpkgs.hostPlatform.system}
           Output format: ${outputFormat}
-          ${lib.optionalString (outputFormat == "iso" || outputFormat == "both") "Boot mode: ${cfg.bootMode}"}
+          ${lib.optionalString (outputFormat == "iso" || lib.hasPrefix "iso" outputFormat) "Boot mode: ${cfg.bootMode}"}
 
           To get started:
           1. Configure your network connection
@@ -282,10 +357,8 @@ in
 
         '';
 
-        # Disable sudo password for installer user
         security.sudo.wheelNeedsPassword = false;
 
-        # Architecture-specific configurations
         boot.kernelParams = mkMerge [
           (mkIf isAarch64 [
             "console=ttyS0,115200n8"
@@ -298,32 +371,52 @@ in
           ])
         ];
 
-        # Enable hardware support
         hardware.enableAllFirmware = true;
         hardware.enableRedistributableFirmware = true;
-
-        # Network interface naming
         networking.usePredictableInterfaceNames = true;
       }
 
-      # Configure ISO image options if the module is available
+      (mkIf (cfg.headscale.enable && hasHeadscaleAuthKey) {
+        services.tailscale.enable = true;
+        networking.firewall = {
+          trustedInterfaces = ["tailscale0"];
+          allowedUDPPorts = [config.services.tailscale.port];
+        };
+        systemd.services.tailscaled = {
+          after = ["network-online.target"];
+          wants = ["network-online.target"];
+        };
+        systemd.services."nixfigs-headscale-join" = {
+          description = "Join Headscale tailnet";
+          after = [
+            "network-online.target"
+            "tailscaled.service"
+          ];
+          wants = ["network-online.target"];
+          requires = ["tailscaled.service"];
+          wantedBy = ["multi-user.target"];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            ExecStart = "${headscaleJoinScript}";
+          };
+        };
+      })
+
       (mkIf hasIsoModule {
         isoImage = {
           isoName = cfg.imageName;
-          # Boot mode configuration
           makeEfiBootable = mkIf (cfg.bootMode == "uefi" || cfg.bootMode == "both") true;
           makeUsbBootable = mkIf (cfg.bootMode == "bios" || cfg.bootMode == "both") true;
         };
       })
 
-      # Configure SD card options if the module is available
       (mkIf hasSdModule {
         sdImage = {
           inherit (cfg) imageName;
           inherit (cfg.sdCard) populateRootCommands;
           inherit (cfg.sdCard) populateFirmwareCommands;
           inherit (cfg.sdCard) firmwareSize;
-          # Ensure we have space for the installer and tools
           compressImage = true;
         };
       })
