@@ -8,8 +8,6 @@
   lib,
   ...
 }: {
-  nixpkgs.crossSystem = lib.systems.elaborate lib.systems.examples.raspberryPi;
-
   # GHC/ShellCheck cannot bootstrap on armv6l in this nixpkgs.
   nixpkgs.overlays = [
     (_final: prev: {
