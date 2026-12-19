@@ -13,11 +13,6 @@
     ./sd-image.nix
     ../../modules/nixos/images.nix
   ];
-  nixpkgs = {
-    hostPlatform.system = "armv6l-linux";
-    buildPlatform.system = "${pkgs.stdenv.hostPlatform.system}";
-  };
-
   disabledModules = [
     "${modulesPath}/profiles/all-hardware.nix"
     "${modulesPath}/profiles/base.nix"
