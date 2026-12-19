@@ -60,45 +60,46 @@
         raw.enabled
       );
     packages = let
-      inherit (inputs.shypkgs-public) forAllSystems;
       inherit (inputs.nixpkgs) lib;
+      mkPackages = system: let
+        pkgs = import inputs.nixpkgs {
+          inherit system;
+        };
+        hostImages = lib.concatMapAttrs (name: host:
+          lib.optionalAttrs (host.pkgs.stdenv.hostPlatform.system == system) (
+            let
+              cfg = host.config;
+              hasImages = (cfg ? nixfigs) && (cfg.nixfigs ? images);
+              isoEnabled = hasImages && cfg.nixfigs.images.iso.enable;
+              sdEnabled = hasImages && cfg.nixfigs.images.sd.enable;
+            in
+              lib.optionalAttrs isoEnabled {
+                "${name}-iso" =
+                  cfg.system.build.isoImage or
+                  (host.extendModules {
+                    modules = ["${inputs.nixpkgs}/nixos/modules/installer/cd-dvd/iso-image.nix"];
+                  }).config.system.build.isoImage;
+              }
+              // lib.optionalAttrs sdEnabled {
+                "${name}-sd-image" =
+                  cfg.system.build.sdImage or
+                  (host.extendModules {
+                    modules = ["${inputs.nixpkgs}/nixos/modules/installer/sd-card/sd-image.nix"];
+                  }).config.system.build.sdImage;
+              }
+          ))
+        self.nixosConfigurations;
+      in
+        (inputs.shypkgs-public.packages.${system} or {})
+        // {
+          totp = pkgs.callPackage ./packages/totp {};
+        }
+        // hostImages;
     in
-      forAllSystems (
-        system: let
-          pkgs = import inputs.nixpkgs {
-            inherit system;
-          };
-          hostImages = lib.concatMapAttrs (name: host:
-            lib.optionalAttrs (host.pkgs.stdenv.hostPlatform.system == system) (
-              let
-                cfg = host.config;
-                hasImages = (cfg ? nixfigs) && (cfg.nixfigs ? images);
-                isoEnabled = hasImages && cfg.nixfigs.images.iso.enable;
-                sdEnabled = hasImages && cfg.nixfigs.images.sd.enable;
-              in
-                lib.optionalAttrs isoEnabled {
-                  "${name}-iso" =
-                    cfg.system.build.isoImage or
-                    (host.extendModules {
-                      modules = ["${inputs.nixpkgs}/nixos/modules/installer/cd-dvd/iso-image.nix"];
-                    }).config.system.build.isoImage;
-                }
-                // lib.optionalAttrs sdEnabled {
-                  "${name}-sd-image" =
-                    cfg.system.build.sdImage or
-                    (host.extendModules {
-                      modules = ["${inputs.nixpkgs}/nixos/modules/installer/sd-card/sd-image.nix"];
-                    }).config.system.build.sdImage;
-                }
-            ))
-          self.nixosConfigurations;
-        in
-          inputs.shypkgs-public.packages.${system}
-          // {
-            totp = pkgs.callPackage ./packages/totp {};
-          }
-          // hostImages
-      );
+      inputs.shypkgs-public.forAllSystems mkPackages
+      // {
+        armv6l-linux = mkPackages "armv6l-linux";
+      };
 
     inherit (hydraModule) hydraJobs;
 
