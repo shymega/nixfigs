@@ -11,7 +11,6 @@
     initrd.availableKernelModules = lib.mkForce [
       "usbhid"
       "usb_storage"
-      "xhci_pci"
       "mmc_block"
     ];
 
@@ -19,7 +18,6 @@
       "8250.nr_uarts=1"
       "console=ttyAMA0,115200"
       "console=tty1"
-      "cma=128M"
       "kunit.enable=0"
     ];
 
