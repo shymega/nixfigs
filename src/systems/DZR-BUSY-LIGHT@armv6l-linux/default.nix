@@ -19,7 +19,9 @@
 
   networking = {
     hostName = "DZR-BUSY-LIGHT";
-    firewall.enable = lib.mkForce false;
+    interfaces."wlan0".useDHCP = true;
+    networkmanager.enable = lib.mkForce false;
+    wireless.enable = true;
   };
 
   users = {
@@ -69,16 +71,8 @@
 
   hardware = {
     # needed for wlan0 to work (https://github.com/NixOS/nixpkgs/issues/115652)
-    enableRedistributableFirmware = pkgs.lib.mkForce false;
+    enableRedistributableFirmware = lib.mkForce false;
     firmware = with pkgs; [raspberrypiWirelessFirmware];
-  };
-
-  networking = {
-    interfaces."wlan0".useDHCP = true;
-    networkmanager.enable = lib.mkForce false;
-    wireless = {
-      enable = true;
-    };
   };
   system.stateVersion = "26.11";
 }
