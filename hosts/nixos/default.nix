@@ -6,10 +6,11 @@
   self,
   ...
 }: let
-  inherit (import ../../nix-support/systems.nix {inherit inputs self;}) genPkgs;
+  inherit (import ../../nix-support/systems.nix {inherit inputs self;}) genPkgs genCrossPkgs;
   genConfiguration = hostname: {
     address,
     baseModules,
+    buildPlatform,
     deployable,
     embedHm,
     enableFoundationModules,
@@ -35,7 +36,10 @@
     );
   in
     inputs.nixpkgs.lib.nixosSystem rec {
-      pkgs = genPkgs hostPlatform overlays;
+      pkgs =
+        if buildPlatform == hostPlatform
+        then genPkgs hostPlatform overlays
+        else genCrossPkgs buildPlatform hostPlatform overlays;
       modules =
         baseModules
         ++ (with inputs; [
