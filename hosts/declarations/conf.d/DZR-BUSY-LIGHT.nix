@@ -1,11 +1,7 @@
 # SPDX-FileCopyrightText: 2023-2026 Dom 'shymega' Rodriguez <shymega@shymega.org.uk>
 #
 # SPDX-License-Identifier: GPL-3.0-only
-{
-  mkHost,
-  inputs,
-  ...
-}:
+{mkHost, ...}:
 mkHost rec {
   type = "nixos";
   hostname = "DZR-BUSY-LIGHT";
@@ -13,9 +9,7 @@ mkHost rec {
   buildPlatform = "x86_64-linux";
   hostRoles = ["minimal"];
   baseModules = [];
-  hardwareModules = with inputs; [
-    hardware.nixosModules.common-pc
-  ];
+  hardwareModules = [];
   extraModules = [
   ];
   pubkey = "";
