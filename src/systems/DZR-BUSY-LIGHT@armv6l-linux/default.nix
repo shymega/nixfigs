@@ -4,7 +4,6 @@
 {
   lib,
   pkgs,
-  config,
   modulesPath,
   ...
 }: {
@@ -64,11 +63,6 @@
 
   sdImage = {
     compressImage = true;
-
-    populateRootCommands = "";
-    populateFirmwareCommands = with config.system.build; ''
-      ${installBootLoader} ${toplevel} -d ./firmware
-    '';
     firmwareSize = 64;
   };
   image.fileName = "DZR-BUSY-LIGHT.img";
