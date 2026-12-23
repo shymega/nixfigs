@@ -411,7 +411,7 @@
     };
     nix-amd-ai.url = "github:noamsto/nix-amd-ai";
     atuin = {
-      url = "github:atuinsh/atuin?ref=v18.28.0";
+      url = "github:atuinsh/atuin?ref=v18.29.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     waybar = {
