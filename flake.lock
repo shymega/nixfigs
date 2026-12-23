@@ -871,16 +871,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1797036991,
-        "narHash": "sha256-J2AeVX58Sfl0WgbAJMfhv7OL3vPsF46LpvTyKqZ6KL0=",
+        "lastModified": 1797564641,
+        "narHash": "sha256-ViD00kcxumxRiemerHPudtRfXId6fEM3lSKgDaZ9Iyo=",
         "owner": "atuinsh",
         "repo": "atuin",
-        "rev": "fb681dc1252676e2557a5c5c8e1badad794255bf",
+        "rev": "d57805f70157da858c3d7fb6644315cc7720f1dc",
         "type": "github"
       },
       "original": {
         "owner": "atuinsh",
-        "ref": "v18.28.0",
+        "ref": "v18.29.0",
         "repo": "atuin",
         "type": "github"
       }
