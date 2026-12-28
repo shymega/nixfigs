@@ -55,6 +55,8 @@
       in
         import inputs.nixfigs-helpers.helpers.devShells {inherit pkgs self system;}
     );
+    # `nix run .#<host>-disko -- <mode>` for every host with a disko.nix.
+    inherit (inputs.nixfigs-public) apps;
     builds = let
       forSystem = inputs.nixpkgs.lib.genAttrs [
         "x86_64-linux"
