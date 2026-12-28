@@ -23,10 +23,6 @@
       kernelModules = availableKernelModules;
     };
     kernelModules = ["kvm-intel"];
-    extraModprobeConfig = ''
-      options nvidia_drm modeset=1
-      options nouveau modeset=0
-    '';
   };
 
   boot.blacklistedKernelModules = ["nouveau" "nvidiafb"];

@@ -142,9 +142,6 @@
       # connector re-probe.
       "nvidia_drm.fbdev=1"
     ];
-    extraModprobeConfig = ''
-      options kvm_intel nested=1
-    '';
 
     kernelPackages = pkgs.cachyosKernels.linuxPackages-cachyos-latest;
 
