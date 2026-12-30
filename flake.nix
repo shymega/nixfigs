@@ -248,7 +248,6 @@
       inputs.nixpkgs-master.follows = "nixpkgs-master";
       inputs.nixpkgs-shymega.follows = "nixpkgs-shymega";
       inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
-      inputs.shypkgs-private.follows = "shypkgs-private";
       inputs.shypkgs-public.follows = "shypkgs-public";
     };
 
